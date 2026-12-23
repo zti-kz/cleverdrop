@@ -110,6 +110,23 @@ func work(mode, dir string) error {
 	if e != nil {
 		return e
 	}
+	// Hestia usually sets web/<domain> to 0551. Restore the original
+	// permissions via the same descriptor even if the directory is renamed.
+	parent, e := os.Open(dir)
+	if e != nil {
+		return e
+	}
+	defer parent.Close()
+	pi, e := parent.Stat()
+	if e != nil {
+		return e
+	}
+	if pi.Mode().Perm()&0200 == 0 {
+		if e = parent.Chmod(pi.Mode().Perm() | 0200); e != nil {
+			return e
+		}
+		defer parent.Chmod(pi.Mode().Perm())
+	}
 	stage, e := os.MkdirTemp(dir, ".cleverdrop-")
 	if e != nil {
 		return e
@@ -127,7 +144,7 @@ func work(mode, dir string) error {
 			return e
 		}
 	}
-	if e = os.Chmod(stage, 0755); e != nil {
+	if e = os.Chmod(stage, info.Mode().Perm()); e != nil {
 		return e
 	}
 	return unix.Renameat2(unix.AT_FDCWD, stage, unix.AT_FDCWD, root, unix.RENAME_EXCHANGE)

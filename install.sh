@@ -5,7 +5,7 @@ H=/usr/local/hestia
 export PATH="$H/bin:/usr/local/go/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 fail(){ echo "$*" >&2; exit 1; }
 [[ $EUID == 0 && -f /etc/hestiacp/hestia.conf ]] || fail 'Run as root on HestiaCP'
-for tool in python3 openssl nginx systemctl mariadb mariadb-dump v-list-user v-search-domain-owner v-change-web-domain-proxy-tpl; do command -v "$tool" >/dev/null || fail "Missing $tool"; done
+for tool in python3 openssl curl nginx systemctl mariadb mariadb-dump v-list-user v-search-domain-owner v-change-web-domain-proxy-tpl; do command -v "$tool" >/dev/null || fail "Missing $tool"; done
 getent passwd hestiaweb >/dev/null || fail 'Panel user hestiaweb missing'
 mariadb --no-defaults -uroot --socket=/run/mysqld/mysqld.sock -e 'SELECT VERSION()'
 panel=$(hostname -f)
@@ -25,6 +25,8 @@ dir="/home/$admin/web/$host"
 cfg=/etc/cleverdrop
 if [[ -e $cfg/server ]]; then
   grep -Fxq "CD_HOST=$host" "$cfg/server" || fail 'Existing installation uses a different domain'
+  echo 'Update mode. Existing web directory will not be cleared.'
+  update=1
 fi
 if [[ -e $H/web/cleverdrop/index.php ]];then grep -q 'CleverDrop SSO' "$H/web/cleverdrop/index.php" || fail 'Panel path in use';fi
 tmp=$(mktemp -d)
@@ -47,7 +49,7 @@ echo "Panel https://$panel:$port  →  CleverDrop https://$host"
 if [[ -n $owner ]];then
   v-list-web-domains "$admin" json | python3 -c 'import json,sys; d=json.load(sys.stdin)[sys.argv[1]]; assert d["DOCUMENT_ROOT"].rstrip("/")==sys.argv[2]+"/public_html" and d["SUSPENDED"]=="no"' "$host" "$dir"
   [[ $(realpath "$dir/public_html") == "$dir/public_html" && -d $dir/public_html ]] || fail 'Unsupported web root'
-  echo 'Existing public_html will be archived and cleared. Databases stay unchanged.'
+  if [[ -z ${update:-} ]];then echo 'Existing public_html will be archived and cleared. Databases stay unchanged.';fi
 fi
 read -rp "Type $host to continue: " ok
 [[ $ok == "$host" ]] || fail 'Cancelled'
@@ -62,7 +64,11 @@ install -d -m 755 /opt/cleverdrop "$H/web/cleverdrop"
 umask 077
 openssl rand -hex 32 > "$cfg/key"
 printf 'CD_HOST=%s\nCD_PANEL=%s:%s\n' "$host" "$panel" "$port" > "$cfg/server"
-sed -e "s/@HOST@/$host/g" -e "s/@KEY@/$(cat "$cfg/key")/g" deploy/index.php > "$tmp/index.php"
+python3 - "$host" > "$tmp/index.php" <<'PYTHON'
+from pathlib import Path
+import sys
+print(Path("deploy/index.php").read_text().replace("@HOST@",sys.argv[1]).replace("@KEY@",Path("/etc/cleverdrop/key").read_text().strip()))
+PYTHON
 install -m 640 -o root -g hestiaweb "$tmp/index.php" "$H/web/cleverdrop/index.php"
 install -m 755 "$tmp/cleverdrop" /opt/cleverdrop/cleverdrop
 install -m 644 deploy/cleverdrop.*tpl "$H/data/templates/web/nginx/"
@@ -86,7 +92,7 @@ v-change-web-domain-proxy-tpl "$admin" "$host" cleverdrop
 nginx -t
 systemctl reload nginx
 curl -fsS "https://$host/" | grep -q 'CleverDrop for HestiaCP' || fail 'Verify proxy before clearing existing files'
-if [[ -n $owner ]]; then
+if [[ -n $owner && -z ${update:-} ]]; then
   runuser -u "$admin" -- find "$dir/public_html" -xdev -mindepth 1 -delete
 fi
 echo "CleverDrop https://$host"

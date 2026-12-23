@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -190,24 +189,15 @@ func (p project) apply(old, next site) error {
 		sample = next
 		return nil
 	}
-	sqlChanged := !bytes.Equal(old[dumpName], next[dumpName])
-	var e error
-	if sqlChanged {
-		e = restore(p.DB, next[dumpName])
+	data, e := download(next)
+	if e != nil {
+		return e
 	}
-	if e == nil {
-		var data []byte
-		data, e = download(next)
-		if e == nil {
-			_, e = worker(p, data)
-		}
+	publish := func() error { _, err := worker(p, data); return err }
+	if !bytes.Equal(old[dumpName], next[dumpName]) {
+		return deployDatabase(p.DB, next[dumpName], publish)
 	}
-	if e != nil && sqlChanged {
-		if err := restore(p.DB, old[dumpName]); err != nil {
-			return fmt.Errorf("database rollback failed: %w", err)
-		}
-	}
-	return e
+	return publish()
 }
 
 type bounded struct {

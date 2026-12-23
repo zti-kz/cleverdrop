@@ -36,6 +36,7 @@ type session struct {
 }
 type server struct {
 	mu       sync.Mutex
+	lanes    [8]sync.Mutex
 	demo     bool
 	key      []byte
 	sessions map[string]session
@@ -56,7 +57,12 @@ func answer(w http.ResponseWriter, v any) {
 }
 func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	locked := true
+	defer func() {
+		if locked {
+			s.mu.Unlock()
+		}
+	}()
 	w.Header().Set("Cache-Control", "no-store")
 	fail := func(code int) { http.Error(w, http.StatusText(code), code) }
 	mode := strings.TrimPrefix(r.URL.Path, "/api/")
@@ -81,6 +87,10 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		sid := value(r, "sid")
 		switch mode {
 		case "login":
+			if len(s.sessions) > 4096 {
+				fail(429)
+				return
+			}
 			nonce := token()
 			s.sessions[nonce] = session{"", now.Add(5 * time.Minute)}
 			cookie(w, "state", nonce, 300)
@@ -120,6 +130,11 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	lane := &s.lanes[sha256.Sum256([]byte(user))[0]%8]
+	s.mu.Unlock()
+	locked = false
+	lane.Lock()
+	defer lane.Unlock()
 	c, e := inventory(user, s.demo)
 	if e != nil {
 		fail(403)

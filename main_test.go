@@ -155,6 +155,9 @@ func TestMaria(t *testing.T) {
 	if e = restore(db, b); e != nil {
 		t.Fatal(e)
 	}
+	if e = deployDatabase(db, []byte("CREATE TABLE replacement (n int)"), func() error { return invalid }); e == nil {
+		t.Fatal("missing rollback")
+	}
 	var n int
 	if e = a.QueryRowContext(context.Background(), "SELECT id FROM "+db+".lesson").Scan(&n); e != nil || n != 1 {
 		t.Fatal(e, n)

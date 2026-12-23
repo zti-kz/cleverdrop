@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"github.com/go-sql-driver/mysql"
+	"log"
 	"os/exec"
 	"strings"
 	"time"
@@ -41,6 +42,9 @@ func connect(u, pw, db string, multi bool) (*sql.DB, error) {
 // Imported SQL never runs as root. Each restore uses a short-lived account
 // restricted to one database. Escape LIKE wildcards in database grants.
 func restore(target string, b []byte) error {
+	return deployDatabase(target, b, func() error { return nil })
+}
+func deployDatabase(target string, b []byte, publish func() error) error {
 	db := "cdstage" + token()[:20]
 	if !database.MatchString(target) {
 		return invalid
@@ -87,7 +91,7 @@ func restore(target string, b []byte) error {
 	if e != nil {
 		return e
 	}
-	return swap(ctx, admin, target, db)
+	return swap(ctx, admin, target, db, publish)
 }
 
 func tables(ctx context.Context, a *sql.DB, db string) ([]string, error) {
@@ -111,7 +115,7 @@ func tables(ctx context.Context, a *sql.DB, db string) ([]string, error) {
 	}
 	return list, rows.Err()
 }
-func swap(ctx context.Context, a *sql.DB, target, stage string) error {
+func swap(ctx context.Context, a *sql.DB, target, stage string, publish func() error) error {
 	old, e := tables(ctx, a, target)
 	if e != nil {
 		return e
@@ -127,7 +131,12 @@ func swap(ctx context.Context, a *sql.DB, target, stage string) error {
 	if _, e = a.ExecContext(ctx, "CREATE DATABASE "+save); e != nil {
 		return e
 	}
-	defer a.Exec("DROP DATABASE IF EXISTS " + save)
+	keep := false
+	defer func() {
+		if !keep {
+			a.Exec("DROP DATABASE IF EXISTS " + save)
+		}
+	}()
 	var parts []string
 	q := string(rune(96))
 	move := func(from, to, n string) { parts = append(parts, q+from+q+"."+q+n+q+" TO "+q+to+q+"."+q+n+q) }
@@ -137,6 +146,25 @@ func swap(ctx context.Context, a *sql.DB, target, stage string) error {
 	for _, n := range fresh {
 		move(stage, target, n)
 	}
-	_, e = a.ExecContext(ctx, "RENAME TABLE "+strings.Join(parts, ", "))
+	if _, e = a.ExecContext(ctx, "RENAME TABLE "+strings.Join(parts, ", ")); e != nil {
+		return e
+	}
+	if e = publish(); e == nil {
+		return nil
+	}
+	parts = nil
+	for _, n := range fresh {
+		move(target, stage, n)
+	}
+	for _, n := range old {
+		move(save, target, n)
+	}
+	undo, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if _, err := a.ExecContext(undo, "RENAME TABLE "+strings.Join(parts, ", ")); err != nil {
+		keep = true
+		log.Print("manual recovery required for ", target, " from ", save)
+		return err
+	}
 	return e
 }

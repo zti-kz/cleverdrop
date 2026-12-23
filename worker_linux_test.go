@@ -29,8 +29,15 @@ func TestSwitch(t *testing.T) {
 	old := os.Stdin
 	os.Stdin = f
 	defer func() { os.Stdin = old }()
+	if e = os.Chmod(dir, 0551); e != nil {
+		t.Fatal(e)
+	}
+	defer os.Chmod(dir, 0755)
 	if e = work("write", dir); e != nil {
 		t.Fatal(e)
+	}
+	if st, _ := os.Stat(dir); st.Mode().Perm() != 0551 {
+		t.Fatal(st.Mode())
 	}
 	if _, e = os.Stat(filepath.Join(dst, "index.html")); e != nil {
 		t.Fatal(e)
