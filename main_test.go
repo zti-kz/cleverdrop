@@ -163,3 +163,21 @@ func TestMaria(t *testing.T) {
 		t.Fatal(e, n)
 	}
 }
+
+func TestProgressIsolation(t *testing.T) {
+	s := &server{demo: true}
+	id := "11111111-2222-3333-4444-555555555555"
+	s.jobs.Store([4]string{"one", "student", "student", id}, "packing")
+	for _, tc := range []struct{ sid, owner, want string }{
+		{"one", "student", "\"packing\""}, {"two", "student", "null"}, {"one", "other", "null"},
+	} {
+		r := httptest.NewRequest("GET", "/api/progress?owner="+tc.owner, nil)
+		r.AddCookie(&http.Cookie{Name: "__Host-cdsid", Value: tc.sid})
+		r.Header.Set("X-CD-Job", id)
+		w := httptest.NewRecorder()
+		s.api(w, r)
+		if strings.TrimSpace(w.Body.String()) != tc.want {
+			t.Fatal(w.Body.String())
+		}
+	}
+}

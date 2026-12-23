@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as folder:
  p=pathlib.Path(folder)
  (p/'inc').mkdir();(p/'cleverdrop').mkdir()
  (p/'inc/main.php').write_text('<?php session_start(); $read_only=false;')
- (p/'login.php').write_text('''<?php session_start();$_SESSION["user"]="admin";$_SESSION["VERSION"]="1";$_SESSION["userContext"]="admin";if(isset($_GET["switch"]))$_SESSION["look"]="student";session_regenerate_id(true);header("Location: ".$_SESSION["request_uri"]);''')
+ (p/'login.php').write_text('''<?php session_start();$_SESSION["user"]="admin";$_SESSION["VERSION"]="1";$_SESSION["FILE_MANAGER"]="true";$_SESSION["userContext"]="admin";if(isset($_GET["switch"]))$_SESSION["look"]="student";session_regenerate_id(true);header("Location: ".$_SESSION["request_uri"]);''')
  (p/'cleverdrop/index.php').write_text(pathlib.Path('deploy/index.php').read_text().replace('@HOST@','example.test').replace('@KEY@','fixture'))
  (p/'cleverdrop/modal.php').write_text(pathlib.Path("deploy/modal.php").read_text().replace("@HOST@","example.test"))
  with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
@@ -33,6 +33,8 @@ with tempfile.TemporaryDirectory() as folder:
    assert c.get(base+path,allow_redirects=False).headers['Location'].startswith('https://example.test/#'+who+'.')
    probe=c.get(base+path+"&probe=1",origin="https://example.test")
    assert probe.status==200 and probe.headers["Access-Control-Allow-Origin"]=="https://example.test"
+   assert c.get(base+'/cleverdrop/?files='+who).headers['Location']=='/fm/'
+   assert c.get(base+'/cleverdrop/?files=another').status==403
    print('SSO fixture OK',who)
  finally:proc.terminate();proc.wait()
 

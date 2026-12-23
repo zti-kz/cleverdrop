@@ -1,5 +1,16 @@
 const $=s=>document.querySelector(s)
 const strings={
+updates:['Релизы CleverDrop','CleverDrop шығарылымдары','CleverDrop releases'],
+installed:['Установленная версия','Орнатылған нұсқа','Installed version'],
+latest:['Добавили FileGator и индикатор подготовки ZIP. Уведомления больше не сдвигают карточки.','FileGator және ZIP дайындау индикаторы қосылды. Хабарландырулар енді карталарды жылжытпайды.','Added FileGator access and ZIP progress. Notifications no longer move the cards.'],
+milestones:['История развития','Даму тарихы','Project history'],
+design:['Тёмная тема, новый логотип и единое оформление входа с HestiaCP.','Қараңғы тақырып, жаңа логотип және HestiaCP стиліндегі кіру беті.','Dark theme, new logo and login layout aligned with HestiaCP.'],
+integration:['Вход через HestiaCP, переключение пользователей и экспорт сайта с базой данных.','HestiaCP арқылы кіру, пайдаланушыны ауыстыру және сайтты дерекқормен экспорттау.','HestiaCP sign-in, account switching and site exports with a database.'],
+start:['Первый прототип. Проверка ZIP, резервные копии и восстановление сайта.','Алғашқы үлгі. ZIP тексеру, сақтық көшірме және сайтты қалпына келтіру.','First prototype with ZIP review, backups and site recovery.'],
+allReleases:['Все релизы на GitHub ↗','GitHub-тағы барлық шығарылымдар ↗','All releases on GitHub ↗'],
+closeDialog:['Закрыть','Жабу','Close'],
+manager:['Файлы','Файлдар','Files'],
+switchPanel:['Чтобы открыть файлы студента, переключитесь на него в HestiaCP и снова войдите в CleverDrop.','Студент файлдарын ашу үшін HestiaCP жүйесінде оның тіркелгісіне ауысып, CleverDrop жүйесіне қайта кіріңіз.','Switch to the student in HestiaCP and sign in to CleverDrop again to open their files.'],
 title:['Создавай с ИИ. Публикуй в один клик.','ЖИ көмегімен жаса. Бір шерту арқылы жарияла.','Create with AI. Publish in one click.'],
 login:['Войти через HestiaCP','HestiaCP арқылы кіру','Sign in with HestiaCP'],
 hint:['Войдите с учётной записью панели управления.','Басқару тақтасындағы тіркелгіңізбен кіріңіз.','Sign in with your control panel account.'],
@@ -26,6 +37,13 @@ publish:['Опубликовать','Жариялау','Publish'],history:['Ис
 restore:['Восстановить','Қалпына келтіру','Restore'],
 confirm:['Заменить файлы сайта','Сайт файлдарын ауыстыру','Replace site files'],
 confirmDB:['Данные выбранной базы будут перезаписаны!','Таңдалған дерекқор қайта жазылады!','Selected database will be overwritten!'],
+preparing:['Готовим ZIP…','ZIP дайындап жатырмыз…','Preparing ZIP…'],
+dumping:['Копируем базу данных…','Дерекқорды көшіріп жатырмыз…','Backing up the database…'],
+packing:['Упаковываем файлы сайта…','Сайт файлдарын мұрағаттап жатырмыз…','Compressing site files…'],
+verifying:['Проверяем архив…','Мұрағатты тексеріп жатырмыз…','Verifying the archive…'],
+receiving:['Получаем ZIP','ZIP жүктелуде','Receiving ZIP'],
+ready:['Архив готов. Скачивание началось.','Мұрағат дайын. Жүктеу басталды.','Archive ready. Download started.'],
+please:['Пожалуйста, подождите','Күте тұрыңыз','Please wait'],
 wait:['Обработка…','Өңделуде…','Working…'],done:['Опубликовано','Жарияланды','Published'],
 same:['Нет изменений','Өзгерістер жоқ','No changes'],noSites:['У этой учётной записи нет доступных сайтов с каталогом public_html.','Қолжетімді сайттар жоқ','No eligible sites'],
 400:['Проверьте ZIP и наличие index.html или index.php','ZIP және index.html немесе index.php файлын тексеріңіз','Check ZIP and index.html or index.php'],
@@ -38,24 +56,72 @@ $('#lang').value=localStorage.lang||'RU'
 const t=k=>(strings[k]||strings.error)[$('#lang').selectedIndex]
 document.documentElement.lang=$('#lang').value.toLowerCase()
 document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
+$('#updates').title=$('#updates').ariaLabel=t('updates')
+$('#dismiss').ariaLabel=t('closeDialog')
+$('#updates').onclick=()=>$('#releases').showModal()
 $('#lang').onchange=()=>{localStorage.lang=$('#lang').value;location.reload()}
 let current,pending,digest,locked=false
-const message=(s,error=false)=>{
+let hideTimer,waitTimer,working=false
+function message(s,error=false,busy=false){
+ clearTimeout(hideTimer)
+ clearTimeout(waitTimer)
+ working=busy
+ $('#notice').hidden=!s
+ $('#notice').classList.toggle('error',error)
  $('#message').textContent=s
- $('#message').classList.toggle('error',error)
+ $('#meter').hidden=!busy
+ $('#meter').removeAttribute('value')
+ if(s&&!busy)hideTimer=setTimeout(()=>message(''),5000)
+}
+function progress(stage,percent){
+ message(t('please')+'\n'+t(stage)+(percent==null?'':' · '+percent+'%'),false,true)
+ if(percent!=null)$('#meter').value=percent
+}
+async function archive(){
+ const headers={'X-CD-Job':crypto.randomUUID()}
+ let polling=true,timer
+ progress('preparing')
+ async function poll(){
+   try{
+     const r=await fetch(url('progress'),{headers})
+     const stage=r.ok?await r.json():null
+     if(polling&&stage)progress(stage)
+   }catch{} // A failed status request must not interrupt the ZIP.
+   if(polling)timer=setTimeout(poll,650)
+ }
+ timer=setTimeout(poll,350)
+ let response
+ try{response=await fetch(url('export'),{headers})}
+ finally{polling=false;clearTimeout(timer)}
+ if(!response.ok)throw Error(String(response.status))
+ const total=Number(response.headers.get('Content-Length'))
+ progress('receiving',total?0:null)
+ if(!total||!response.body||!window.TransformStream)return response.blob()
+ let received=0,last=0
+ const stream=response.body.pipeThrough(new TransformStream({
+   transform(chunk,controller){
+     received+=chunk.length
+     const percent=Math.min(100,Math.floor(received*100/total))
+     if(percent!==last){last=percent;progress('receiving',percent)}
+     controller.enqueue(chunk)
+   }
+ }))
+ return new Response(stream,{headers:{'Content-Type':'application/zip'}}).blob()
 }
 const url=(op,q={})=>'/api/'+op+'?'+new URLSearchParams({owner:$('#owner').value,site:$('#site').value,...q})
 async function api(op,q={},body,headers={}){
  const r=await fetch(url(op,q),body===undefined?{}:{method:'POST',headers:{'X-CleverDrop':'1',...headers},body})
  if(!r.ok)throw Error(String(r.status))
- return op==='export'?r.blob():r.json()
+ return r.json()
 }
 async function run(fn){
  if(locked)return
- locked=true;$('#selectors').inert=$('#project').inert=true;message(t('wait'))
+ locked=true;$('#selectors').inert=$('#project').inert=true;message('')
+ waitTimer=setTimeout(()=>message(t('wait'),false,true),300)
  try{
    await fn()
-   if($('#message').textContent===t('wait'))message('')
+   clearTimeout(waitTimer)
+   if(working)message('')
  }catch(e){
    $('#publish').disabled=true
    if(e.message==='401'){
@@ -77,6 +143,10 @@ async function sites(){
  const c=await api('sites')
  document.body.classList.remove('signed-out');$('#welcome').hidden=true;$('#dashboard').hidden=false
  $('#logout').hidden=c.Demo
+ const files=$('#files')
+ files.hidden=c.Demo
+ files.href=url('files',{owner:c.User,site:''})
+ files.onclick=c.CanOpenFiles?null:event=>{event.preventDefault();message(t('switchPanel'))}
  $('#user').textContent=c.Demo?t('demo'):c.User
  $('#account').hidden=!c.Users?.length
  fill('#owner',c.Users||[])
@@ -134,10 +204,10 @@ $('#db').onchange=()=>run(async()=>{
  await api('bind',{db:$('#db').value},'');await load()
 })
 $('#export').onclick=()=>run(async()=>{
- const blob=await api('export')
+ const blob=await archive()
  const a=document.createElement('a')
  a.href=URL.createObjectURL(blob);a.download=$('#site').value+'.zip'
- a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ a.click();message(t('ready'));setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 })
 $('#cancel').onclick=reset
 $('#sql').onchange=()=>run(()=>check())

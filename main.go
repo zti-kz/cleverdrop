@@ -37,6 +37,7 @@ type session struct {
 type server struct {
 	mu       sync.Mutex
 	lanes    [8]sync.Mutex
+	jobs     sync.Map
 	demo     bool
 	key      []byte
 	sessions map[string]session
@@ -144,9 +145,34 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	if q.Get("owner") != "" {
 		user = q.Get("owner")
 	}
+	if mode == "files" {
+		if post || s.demo || actor != user || os.Getenv("CD_PANEL") == "" {
+			fail(403)
+			return
+		}
+		http.Redirect(w, r, "https://"+os.Getenv("CD_PANEL")+"/cleverdrop/?files="+actor, 303)
+		return
+	}
 	lane := &s.lanes[sha256.Sum256([]byte(user))[0]%8]
 	s.mu.Unlock()
 	locked = false
+	// Read progress outside the project lock held by the export.
+	job := r.Header.Get("X-CD-Job")
+	key := [4]string{value(r, "sid"), actor, user, job}
+	if mode == "progress" {
+		stage, _ := s.jobs.Load(key)
+		answer(w, stage)
+		return
+	}
+	reportStage := func(string) {}
+	if mode == "export" && len(job) == 36 {
+		if _, busy := s.jobs.LoadOrStore(key, "preparing"); busy {
+			fail(409)
+			return
+		}
+		defer s.jobs.Delete(key)
+		reportStage = func(stage string) { s.jobs.Store(key, stage) }
+	}
 	var users []string
 	if actor != user || mode == "sites" {
 		if s.demo && user != actor {
@@ -171,6 +197,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	if mode == "sites" {
 		c.Users = users
+		c.CanOpenFiles = !s.demo && actor == user && os.Getenv("CD_PANEL") != ""
 		answer(w, c)
 		return
 	}
@@ -212,7 +239,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.demo {
-		p.serve(w, r, mode)
+		p.serve(w, r, mode, reportStage)
 		return
 	}
 	old, e := p.read()

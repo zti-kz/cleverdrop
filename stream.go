@@ -133,11 +133,12 @@ func inspect(f *os.File, index bool, dest string) (manifest, []byte, error) {
 	return m, sql.Bytes(), nil
 }
 func dispose(f *os.File) { f.Close(); os.Remove(f.Name()) }
-func (p project) capture(archive *os.File) (manifest, error) {
+func (p project) capture(archive *os.File, stage func(string)) (manifest, error) {
 	var m manifest
 	var sql []byte
 	var e error
 	if p.DB != "" {
+		stage("dumping")
 		sql, e = dump(p.DB)
 		if e != nil {
 			return m, dbError
@@ -149,13 +150,15 @@ func (p project) capture(archive *os.File) (manifest, error) {
 			e = json.Unmarshal(buf.Bytes(), &m)
 		}
 	} else {
+		stage("packing")
 		if e = invoke(p, "read", bytes.NewReader(sql), archive); e == nil {
+			stage("verifying")
 			m, _, e = inspect(archive, false, "")
 		}
 	}
 	return m, e
 }
-func (p project) serve(w http.ResponseWriter, r *http.Request, mode string) {
+func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stage func(string)) {
 	q := r.URL.Query()
 	fail := func(code int) { http.Error(w, http.StatusText(code), code) }
 	report := func(e error) {
@@ -183,7 +186,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string) {
 		}
 		defer dispose(backup)
 	}
-	old, e := p.capture(backup)
+	old, e := p.capture(backup, stage)
 	if e != nil {
 		report(e)
 		return

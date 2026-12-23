@@ -1,5 +1,27 @@
 <?php
 // CleverDrop SSO. Keep the return path fixed, never accept a redirect URL.
+// Never change the panel session to match an owner selected in CleverDrop.
+if (isset($_GET["files"])) {
+    header("Cache-Control: no-store");
+    header("Referrer-Policy: no-referrer");
+    session_start();
+    $expected = $_GET["files"];
+    $active = !empty($_SESSION["look"]) ? $_SESSION["look"] : ($_SESSION["user"] ?? "");
+    $protected = ($_SESSION["userContext"] ?? "") === "admin"
+        && !empty($_SESSION["look"]) && $_SESSION["look"] === ($_SESSION["ROOT_USER"] ?? "")
+        && ($_SESSION["POLICY_SYSTEM_PROTECTED_ADMIN"] ?? "") === "yes";
+    if (!is_string($expected) || !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$/D', $expected)
+        || empty($_SESSION["user"]) || empty($_SESSION["VERSION"]) || $active !== $expected
+        || (!empty($_SESSION["look"]) && ($_SESSION["userContext"] ?? "") !== "admin")
+        || $protected || ($_SESSION["FILE_MANAGER"] ?? "") !== "true") {
+        http_response_code(403);
+        header("Content-Type: text/plain; charset=utf-8");
+        exit("FileGator недоступен. Проверьте учётную запись и доступ к файлам в HestiaCP.");
+    }
+    session_write_close();
+    header("Location: /fm/", true, 303);
+    exit;
+}
 $state = $_GET["state"] ?? "";
 if (!is_string($state) || !preg_match('/^[0-9a-f]{64}$/D', $state)) {
     http_response_code(400);
