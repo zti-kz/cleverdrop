@@ -47,3 +47,14 @@ func TestInvalid(t *testing.T) {
 		t.Fatal("broken archive")
 	}
 }
+
+func TestWeb(t *testing.T) {
+	h := app()
+	for _, name := range []string{"/", "/style.css", "/app.js", "/logo.svg", "/api/state"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "http://127.0.0.1:9180"+name, nil))
+		if w.Code != 200 || w.Body.Len() == 0 {
+			t.Fatal(name, w.Code)
+		}
+	}
+}
