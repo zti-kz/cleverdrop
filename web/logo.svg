@@ -1,5 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
-  <path d="M 218 118 A 42 42 0 0 0 164 74 A 46 46 0 0 0 78 88 A 34 34 0 0 0 42 122 C 42 142 58 156 80 156 L 106 156" stroke="#00A8E8" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 38 138 A 42 42 0 0 0 92 182 A 46 46 0 0 0 178 168 A 34 34 0 0 0 214 134 C 214 114 198 100 176 100 L 150 100" stroke="#1D63B8" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 128 96 Q 134 122 160 128 Q 134 134 128 160 Q 122 134 96 128 Q 122 122 128 96 Z" fill="#FFFFFF"/>
+<svg color="#00A8E8" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="256" height="256">
+  <title>CleverDrop</title>
+  <path id="cloud" fill="currentColor" d="M830 458 Q815 441 796 428
+    A119 119 0 0 0 632 329 L608 339 L600 316
+    A123.5 123.5 0 0 0 360 363 L361 389 L328 383
+    C276 374 227.5 414 227.5 467.5 C227.5 515 266 553 313 553 H393 Q427 559 452 588 H313
+    C246.5 588 192.5 534 192.5 467.5 S246.5 346.5 313 346.5 Q319 346.5 325 347
+    A158.5 158.5 0 0 1 627.5 292.5
+    A154 154 0 0 1 830 458 Z"/>
+  <use href="#cloud" transform="rotate(180 512 512)" style="color:#1D63B8"/>
+  <path fill="#FFF" d="M512 386 C545 470 554 479 638 512
+    C554 545 545 554 512 638 C479 554 470 545 386 512
+    C470 479 479 470 512 386 Z"/>
 </svg>
