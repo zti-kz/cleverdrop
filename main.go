@@ -145,14 +145,6 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	if q.Get("owner") != "" {
 		user = q.Get("owner")
 	}
-	if mode == "files" {
-		if post || s.demo || actor != user || os.Getenv("CD_PANEL") == "" {
-			fail(403)
-			return
-		}
-		http.Redirect(w, r, "https://"+os.Getenv("CD_PANEL")+"/cleverdrop/?files="+actor, 303)
-		return
-	}
 	lane := &s.lanes[sha256.Sum256([]byte(user))[0]%8]
 	s.mu.Unlock()
 	locked = false
@@ -174,7 +166,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		reportStage = func(stage string) { s.jobs.Store(key, stage) }
 	}
 	var users []string
-	if actor != user || mode == "sites" {
+	if actor != user || mode == "sites" || mode == "files" {
 		if s.demo && user != actor {
 			fail(403)
 			return
@@ -188,6 +180,18 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if mode == "files" {
+		if !post || s.demo || os.Getenv("CD_PANEL") == "" || len(s.key) == 0 {
+			fail(403)
+			return
+		}
+		expires := time.Now().Unix() + 30
+		id := token()
+		mac := hmac.New(sha256.New, s.key)
+		fmt.Fprintf(mac, "files:%s:%s:%d:%s", actor, user, expires, id)
+		answer(w, fmt.Sprintf("https://%s/cleverdrop/?files=%s&actor=%s&expires=%d&id=%s&sig=%x", os.Getenv("CD_PANEL"), user, actor, expires, id, mac.Sum(nil)))
+		return
+	}
 	lane.Lock()
 	defer lane.Unlock()
 	c, e := inventory(user, s.demo)
@@ -197,7 +201,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	if mode == "sites" {
 		c.Users = users
-		c.CanOpenFiles = !s.demo && actor == user && os.Getenv("CD_PANEL") != ""
+		c.SwitchFiles = actor != user
 		answer(w, c)
 		return
 	}

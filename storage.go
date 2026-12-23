@@ -29,7 +29,7 @@ type catalog struct {
 	Sites, Databases []string
 	Demo             bool
 	Users            []string
-	CanOpenFiles     bool
+	SwitchFiles      bool
 }
 type project struct {
 	User, Domain, DB string

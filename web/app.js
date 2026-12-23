@@ -10,8 +10,10 @@ start:['Первый прототип. Проверка ZIP, резервные 
 allReleases:['Все релизы на GitHub ↗','GitHub-тағы барлық шығарылымдар ↗','All releases on GitHub ↗'],
 closeDialog:['Закрыть','Жабу','Close'],
 manager:['Файлы','Файлдар','Files'],
-switchPanel:['Чтобы открыть файлы студента, переключитесь на него в HestiaCP и снова войдите в CleverDrop.','Студент файлдарын ашу үшін HestiaCP жүйесінде оның тіркелгісіне ауысып, CleverDrop жүйесіне қайта кіріңіз.','Switch to the student in HestiaCP and sign in to CleverDrop again to open their files.'],
-title:['Создавай с ИИ. Публикуй в один клик.','ЖИ көмегімен жаса. Бір шерту арқылы жарияла.','Create with AI. Publish in one click.'],
+switchRelease:['Администратор может открыть файлы выбранного пользователя одним нажатием. Во время операции кнопки блокируются, а уведомления появляются по центру экрана.','Әкімші таңдалған пайдаланушының файлдарын бір рет басып аша алады. Операция кезінде батырмалар бұғатталып, хабарлама экран ортасында көрсетіледі.','Administrators can open the selected user’s files in one click. Controls lock during operations and notifications appear in the center.'],
+switchPanel:['HestiaCP переключится на этого пользователя во всех вкладках','HestiaCP барлық қойындыда осы пайдаланушыға ауысады','HestiaCP will switch to this user in all tabs'],
+popup:['Разрешите открытие новой вкладки для FileGator.','FileGator үшін жаңа қойынды ашуға рұқсат беріңіз.','Allow a new tab for FileGator.'],
+title:['Создавай с ИИ. Публикуй в один клик.','ЖИ көмегімен жаса. Бір шерту арқылы жарияла.','Create with AI. Publish in one click. Controls lock during operations and notifications appear in the center.'],
 login:['Войти через HestiaCP','HestiaCP арқылы кіру','Sign in with HestiaCP'],
 hint:['Войдите с учётной записью панели управления.','Басқару тақтасындағы тіркелгіңізбен кіріңіз.','Sign in with your control panel account.'],
 pick:['Выберите пользователя, чтобы открыть его сайты.','Сайттарды көру үшін пайдаланушыны таңдаңыз.','Choose an account to view its sites.'],
@@ -62,11 +64,28 @@ $('#updates').onclick=()=>$('#releases').showModal()
 $('#lang').onchange=()=>{localStorage.lang=$('#lang').value;location.reload()}
 let current,pending,digest,locked=false
 let hideTimer,waitTimer,working=false
+$('#hideNotice').ariaLabel=t('closeDialog')
+$('#hideNotice').onclick=()=>{if(!locked)message('')}
+function setBusy(value){
+ locked=value
+ document.body.classList.toggle('busy',value)
+ for(const node of document.querySelectorAll('header,main,footer')){
+   node.inert=value
+   node.setAttribute('aria-busy',String(value))
+ }
+ $('#hideNotice').hidden=value||$('#notice').hidden
+}
+for(const type of ['dragover','drop']){
+ document.addEventListener(type,event=>{
+   if(locked){event.preventDefault();event.stopImmediatePropagation()}
+ },true)
+}
 function message(s,error=false,busy=false){
  clearTimeout(hideTimer)
  clearTimeout(waitTimer)
  working=busy
  $('#notice').hidden=!s
+ $('#hideNotice').hidden=locked||!s
  $('#notice').classList.toggle('error',error)
  $('#message').textContent=s
  $('#meter').hidden=!busy
@@ -116,7 +135,7 @@ async function api(op,q={},body,headers={}){
 }
 async function run(fn){
  if(locked)return
- locked=true;$('#selectors').inert=$('#project').inert=true;message('')
+ setBusy(true);message('')
  waitTimer=setTimeout(()=>message(t('wait'),false,true),300)
  try{
    await fn()
@@ -129,7 +148,7 @@ async function run(fn){
      $('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
      message('')
    }else message(t(e.message),true)
- }finally{locked=false;$('#selectors').inert=$('#project').inert=false}
+ }finally{setBusy(false)}
 }
 function reset(){
  $('#review').hidden=true;$('#sql').checked=false;pending=null;digest=null
@@ -145,8 +164,17 @@ async function sites(){
  $('#logout').hidden=c.Demo
  const files=$('#files')
  files.hidden=c.Demo
- files.href=url('files',{owner:c.User,site:''})
- files.onclick=c.CanOpenFiles?null:event=>{event.preventDefault();message(t('switchPanel'))}
+ files.title=(c.SwitchFiles?t('switchPanel'):t('manager'))+' · '+c.User
+ files.onclick=()=>run(async()=>{
+   const tab=window.open('about:blank','_blank')
+   if(!tab)throw Error('popup')
+   tab.opener=null
+   try{
+     const link=await api('files',{owner:c.User,site:''},'')
+     tab.location.replace(link)
+     if(c.SwitchFiles)message(t('switchPanel')+' · '+c.User)
+   }catch(e){tab.close();throw e}
+ })
  $('#user').textContent=c.Demo?t('demo'):c.User
  $('#account').hidden=!c.Users?.length
  fill('#owner',c.Users||[])

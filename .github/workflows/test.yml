@@ -13,7 +13,10 @@ jobs:
           cache: false
       - run: go test -race ./...
       - run: go vet ./...
-      - run: node --check web/app.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check web/app.js && node .github/notice.cjs
       - run: bash -n install.sh && php -l deploy/index.php && php -l deploy/modal.php && python3 .github/modal.py
       - name: Verify MariaDB export and staged import on disposable runner
         run: |
