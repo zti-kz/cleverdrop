@@ -14,3 +14,12 @@ jobs:
       - run: go test -race ./...
       - run: go vet ./...
       - run: node --check web/app.js
+      - run: node --check web/folder.js && bash -n install.sh && php -l deploy/index.php
+      - name: Verify MariaDB export and staged import on disposable runner
+        run: |
+          sudo systemctl stop mysql || true
+          sudo apt-get update -qq
+          sudo apt-get install -y mariadb-server mariadb-client
+          sudo systemctl start mariadb
+          go test -c -o "$RUNNER_TEMP/db.test"
+          sudo env CD_TEST_DB=isolated-ci "$RUNNER_TEMP/db.test" -test.run '^TestMaria$' -test.v

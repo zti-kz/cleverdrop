@@ -1,0 +1,14 @@
+server {
+    listen %ip%:%proxy_ssl_port% ssl;
+    server_name %domain_idn% %alias_idn%;
+    ssl_certificate %ssl_pem%;
+    ssl_certificate_key %ssl_key%;
+    client_max_body_size 70m;
+    location / {
+        proxy_set_header Host $host;
+        proxy_pass http://unix:/run/cleverdrop-web/web.sock:;
+        proxy_read_timeout 360s;
+        proxy_buffering off;
+    }
+    include %home%/%user%/conf/web/%domain%/nginx.ssl.conf_*;
+}

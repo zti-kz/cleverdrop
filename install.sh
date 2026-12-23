@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+H=/usr/local/hestia
+export PATH="$H/bin:/usr/local/go/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+fail(){ echo "$*" >&2; exit 1; }
+[[ $EUID == 0 && -f /etc/hestiacp/hestia.conf ]] || fail 'Run as root on HestiaCP'
+for tool in python3 openssl nginx systemctl mariadb mariadb-dump v-list-user v-search-domain-owner v-change-web-domain-proxy-tpl; do command -v "$tool" >/dev/null || fail "Missing $tool"; done
+getent passwd hestiaweb >/dev/null || fail 'Panel user hestiaweb missing'
+mariadb --no-defaults -uroot --socket=/run/mysqld/mysqld.sock -e 'SELECT VERSION()'
+panel=$(hostname -f)
+port=$(awk -F"'" '/^BACKEND_PORT=/{print $2}' /etc/hestiacp/hestia.conf)
+port=${port:-8083}
+read -rp "CleverDrop domain [$panel]: " host
+host=${host:-$panel}
+for n in "$host" "$panel"; do [[ $n =~ ^[a-z0-9][a-z0-9.-]+\.[a-z0-9-]+$ ]] || fail 'Invalid FQDN'; done
+[[ $port =~ ^[0-9]+$ ]] || fail 'Invalid panel port'
+getent hosts "$host" >/dev/null || fail 'Configure DNS first'
+owner=$(v-search-domain-owner "$host" web || true)
+admin=${CD_ADMIN:-admin}
+[[ $admin =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] || fail 'Invalid owner'
+v-list-user "$admin" json | python3 -c 'import sys,json; u=json.load(sys.stdin)[sys.argv[1]]; assert u["ROLE"]=="admin" and u["SUSPENDED"]=="no"' "$admin"
+[[ -z $owner || $owner == "$admin" ]] || fail "Domain belongs to $owner"
+dir="/home/$admin/web/$host"
+cfg=/etc/cleverdrop
+if [[ -e $cfg/server ]]; then
+  grep -Fxq "CD_HOST=$host" "$cfg/server" || fail 'Existing installation uses a different domain'
+fi
+if [[ -e $H/web/cleverdrop/index.php ]];then grep -q 'CleverDrop SSO' "$H/web/cleverdrop/index.php" || fail 'Panel path in use';fi
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+if ! command -v go >/dev/null || ! go version | grep -Eq 'go1\.(2[5-9]|[3-9][0-9])\.';then
+  arch=$(dpkg --print-architecture)
+  python3 - "$tmp" "$arch" <<'PY'
+import json, urllib.request, hashlib, pathlib, sys, shutil
+p=pathlib.Path(sys.argv[1])/'go.tar.gz'
+release=json.load(urllib.request.urlopen("https://go.dev/dl/?mode=json"))[0]
+item=next(i for i in release['files'] if i['os']=='linux' and i['arch']==sys.argv[2] and i['kind']=='archive')
+with urllib.request.urlopen('https://go.dev/dl/'+item['filename']) as f,p.open('wb') as out: shutil.copyfileobj(f,out)
+if hashlib.sha256(p.read_bytes()).hexdigest()!=item['sha256']: raise SystemExit('Invalid Go download')
+PY
+  tar -xzf "$tmp/go.tar.gz" -C "$tmp"
+  export PATH="$tmp/go/bin:$PATH"
+fi
+CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$tmp/cleverdrop" .
+echo "Panel https://$panel:$port  →  CleverDrop https://$host"
+if [[ -n $owner ]];then
+  v-list-web-domains "$admin" json | python3 -c 'import json,sys; d=json.load(sys.stdin)[sys.argv[1]]; assert d["DOCUMENT_ROOT"].rstrip("/")==sys.argv[2]+"/public_html" and d["SUSPENDED"]=="no"' "$host" "$dir"
+  [[ $(realpath "$dir/public_html") == "$dir/public_html" && -d $dir/public_html ]] || fail 'Unsupported web root'
+  echo 'Existing public_html will be archived and cleared. Databases stay unchanged.'
+fi
+read -rp "Type $host to continue: " ok
+[[ $ok == "$host" ]] || fail 'Cancelled'
+if [[ -z $owner ]];then v-add-web-domain "$admin" "$host"; fi
+if ! v-list-web-domains "$admin" json | python3 -c 'import sys,json; sys.exit(json.load(sys.stdin)[sys.argv[1]]["SSL"]!="yes")' "$host"; then
+  v-add-letsencrypt-domain "$admin" "$host"
+fi
+id cleverdrop >/dev/null 2>&1 || useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin cleverdrop
+[[ $(id -u cleverdrop) -lt 1000 && $(id -u cleverdrop) -ne 0 ]] || fail 'Reserved service username already used'
+install -d -m 700 "$cfg" /var/lib/cleverdrop
+install -d -m 755 /opt/cleverdrop "$H/web/cleverdrop"
+umask 077
+openssl rand -hex 32 > "$cfg/key"
+printf 'CD_HOST=%s\nCD_PANEL=%s:%s\n' "$host" "$panel" "$port" > "$cfg/server"
+sed -e "s/@HOST@/$host/g" -e "s/@KEY@/$(cat "$cfg/key")/g" deploy/index.php > "$tmp/index.php"
+install -m 640 -o root -g hestiaweb "$tmp/index.php" "$H/web/cleverdrop/index.php"
+install -m 755 "$tmp/cleverdrop" /opt/cleverdrop/cleverdrop
+install -m 644 deploy/cleverdrop.*tpl "$H/data/templates/web/nginx/"
+install -m 644 deploy/*.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable cleverdrop-agent cleverdrop
+systemctl restart cleverdrop-agent
+systemctl restart cleverdrop
+sleep 1
+systemctl is-active --quiet cleverdrop
+systemctl is-active --quiet cleverdrop-agent
+curl --fail --silent --unix-socket /run/cleverdrop-web/web.sock "http://$host/" >/dev/null
+if [[ -n $owner ]];then
+  archive="/var/lib/cleverdrop/before-$host-$(date +%s).tar.gz"
+  runuser -u "$admin" -- tar -czf - -C "$dir" public_html > "$archive"
+  tar -tzf "$archive" >/dev/null
+  echo "Backup $archive"
+fi
+umask 022
+v-change-web-domain-proxy-tpl "$admin" "$host" cleverdrop
+nginx -t
+systemctl reload nginx
+curl -fsS "https://$host/" | grep -q 'CleverDrop for HestiaCP' || fail 'Verify proxy before clearing existing files'
+if [[ -n $owner ]]; then
+  runuser -u "$admin" -- find "$dir/public_html" -xdev -mindepth 1 -delete
+fi
+echo "CleverDrop https://$host"
+

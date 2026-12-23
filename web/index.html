@@ -1,12 +1,24 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CleverDrop for HestiaCP</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css">
-<header><img src="logo.svg" width="45" alt=""><div><strong>CleverDrop</strong><small>for HestiaCP</small></div><aside>Локальная демоверсия</aside></header>
-<main><h1>Моё портфолио</h1><p id="info">Подключение…</p>
-<section><div class="actions"><a href="/api/ai">Скачать для ИИ ↓</a><a href="/api/backup">Резервная копия ↓</a></div>
-<p>Перед отправкой ИИ проверьте файлы. Архив содержит весь код и изображения без удаления секретов.</p>
-<label id="drop"><b>↑</b>Перетащите ZIP или выберите файл<input type="file" accept=".zip" hidden><small>index.html в корне · до 8 МиБ</small></label>
-<div role="status" id="message"></div><pre></pre>
-<button id="publish" hidden>Опубликовать в демоверсии</button>
-<button id="undo" disabled>Вернуть предыдущую версию</button></section>
-<p>Изменения хранятся до остановки приложения. Сервер HestiaCP не подключён.</p>
-</main><footer>Almas Oskenbay · Institute of Intellectual Technologies</footer><script src="app.js"></script></html>
+<header><img src="logo.svg" width="45" alt=""><div><strong>CleverDrop</strong><small>for HestiaCP</small></div>
+<aside><select id="lang" aria-label="Language"><option>RU</option><option>KK</option><option>EN</option></select>
+<button id="theme" aria-label="Theme">◐</button><button hidden id="logout" data-i="logout"></button></aside></header>
+<main><h1 data-i="title"></h1><p id="user"></p>
+<a hidden href="/api/login" id="login" data-i="login"></a><p id="hint" hidden data-i="hint"></p>
+<div role="status" id="message"></div>
+<section hidden id="project">
+<label><span data-i="site"></span> <select id="site"></select></label>
+<label><span data-i="db"></span> <select id="db"></select></label>
+<small id="info"></small>
+<a id="export" data-i="export"></a>
+<p data-i="warn"></p>
+<div id="drop"><b>↑</b><span data-i="drop"></span>
+<br><button id="choose" data-i="zip"></button><button id="folder" data-i="folder"></button>
+<input id="file" type="file" accept=".zip" hidden><input id="dir" type="file" webkitdirectory hidden><small>index.html / index.php · 64 MiB</small></div>
+<div id="review" hidden><strong data-i="review"></strong><pre></pre>
+<label id="sqlLabel"><input type="checkbox" id="sql"><span data-i="sql"></span></label>
+<button id="publish" data-i="publish"></button></div>
+<h3 data-i="history"></h3><div id="versions"></div>
+</section></main>
+<footer>Almas Oskenbay · Institute of Intellectual Technologies</footer>
+<script src="folder.js"></script><script src="app.js"></script></html>

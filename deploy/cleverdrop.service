@@ -1,0 +1,19 @@
+[Unit]
+Description=CleverDrop web
+Requires=cleverdrop-agent.service
+After=cleverdrop-agent.service
+[Service]
+User=cleverdrop
+Group=www-data
+SupplementaryGroups=cleverdrop
+RuntimeDirectory=cleverdrop-web
+RuntimeDirectoryMode=0750
+EnvironmentFile=/etc/cleverdrop/server
+ExecStart=/opt/cleverdrop/cleverdrop web
+Restart=on-failure
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+[Install]
+WantedBy=multi-user.target

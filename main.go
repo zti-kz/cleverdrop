@@ -1,17 +1,23 @@
 package main
 
 import (
-	"archive/zip"
-	"bytes"
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
-	"path"
+	"net/http/httputil"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -20,168 +26,300 @@ import (
 //go:embed web
 var assets embed.FS
 
-type site map[string][]byte
+const sock = "/run/cleverdrop/agent.sock"
 
-const limit = 8 << 20
+func token() string { var b [32]byte; rand.Read(b[:]); return hex.EncodeToString(b[:]) }
 
-func unpack(data []byte) (site, error) {
-	bad := errors.New("invalid project")
-	z, e := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if e != nil || len(z.File) > 256 {
-		return nil, bad
-	}
-	s := site{}
-	left := int64(limit)
-	for _, f := range z.File {
-		if f.Name == "AI_INSTRUCTIONS.md" {
-			continue
-		}
-		n := strings.TrimSuffix(f.Name, "/")
-		if !fs.ValidPath(n) || strings.ContainsAny(n, "\\:") || strings.Contains("/"+n, "/.") || len(n) > 200 {
-			return nil, bad
-		}
-		if f.FileInfo().IsDir() {
-			continue
-		}
-		switch path.Ext(n) {
-		case ".html", ".css", ".js", ".png", ".jpg", ".webp":
-		default:
-			return nil, bad
-		}
-		if _, ok := s[n]; ok || !f.Mode().IsRegular() || f.UncompressedSize64 > uint64(left) {
-			return nil, bad
-		}
-		r, e := f.Open()
-		if e != nil {
-			return nil, bad
-		}
-		b, e := io.ReadAll(io.LimitReader(r, left+1))
-		r.Close()
-		left -= int64(len(b))
-		if e != nil || left < 0 {
-			return nil, bad
-		}
-		s[n] = b
-	}
-	if len(bytes.TrimSpace(s["index.html"])) == 0 {
-		return nil, bad
-	}
-	return s, nil
+type session struct {
+	user  string
+	until time.Time
+}
+type server struct {
+	mu       sync.Mutex
+	demo     bool
+	key      []byte
+	sessions map[string]session
 }
 
-func download(w io.Writer, s site, ai bool) error {
-	z := zip.NewWriter(w)
-	if ai {
-		f, e := z.Create("AI_INSTRUCTIONS.md")
-		if e != nil {
-			return e
-		}
-		_, e = io.WriteString(f, "Edit this static site. Return a ZIP with index.html at its root. Include all site files, excluding this note. Allowed extensions: html css js jpg png webp. Keep below 8 MiB.")
-		if e != nil {
-			return e
-		}
-	}
-	for n, b := range s {
-		f, e := z.Create(n)
-		if e != nil {
-			return e
-		}
-		if _, e = f.Write(b); e != nil {
-			return e
-		}
-	}
-	return z.Close()
+func cookie(w http.ResponseWriter, k, v string, life int) {
+	http.SetCookie(w, &http.Cookie{Name: "__Host-cd" + k, Value: v, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: life})
 }
-
-func app() http.Handler {
-	var mu sync.Mutex
-	current := site{"index.html": []byte("<!doctype html><meta charset=utf-8><title>Portfolio</title><link rel=stylesheet href=style.css><h1>My portfolio</h1>"), "style.css": []byte("body{font:24px system-ui;color:#06418a;margin:10%}")}
-	var previous site
-	rev := 1
+func value(r *http.Request, k string) string {
+	if c, e := r.Cookie("__Host-cd" + k); e == nil {
+		return c.Value
+	}
+	return ""
+}
+func answer(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
+func (s *server) api(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w.Header().Set("Cache-Control", "no-store")
+	fail := func(code int) { http.Error(w, http.StatusText(code), code) }
+	mode := strings.TrimPrefix(r.URL.Path, "/api/")
+	q := r.URL.Query()
+	post := r.Method == "POST"
+	if post && (r.Header.Get("X-CleverDrop") != "1" || (!s.demo && r.Header.Get("Origin") != "https://"+os.Getenv("CD_HOST"))) {
+		fail(403)
+		return
+	}
+	if !post && r.Method != "GET" {
+		fail(405)
+		return
+	}
+	user := "student"
+	if !s.demo {
+		now := time.Now()
+		for k, t := range s.sessions {
+			if now.After(t.until) {
+				delete(s.sessions, k)
+			}
+		}
+		sid := value(r, "sid")
+		switch mode {
+		case "login":
+			nonce := token()
+			s.sessions[nonce] = session{"", now.Add(5 * time.Minute)}
+			cookie(w, "state", nonce, 300)
+			http.Redirect(w, r, "https://"+os.Getenv("CD_PANEL")+"/cleverdrop/?state="+nonce, 303)
+			return
+		case "auth":
+			nonce := value(r, "state")
+			u := r.Header.Get("X-CD-User")
+			entry, ok := s.sessions[nonce]
+			mac := hmac.New(sha256.New, s.key)
+			io.WriteString(mac, nonce+"."+u)
+			if !post || !ok || entry.user != "" || !account.MatchString(u) || !hmac.Equal([]byte(hex.EncodeToString(mac.Sum(nil))), []byte(r.Header.Get("X-CD-Signature"))) {
+				fail(401)
+				return
+			}
+			delete(s.sessions, nonce)
+			delete(s.sessions, sid)
+			id := token()
+			s.sessions[id] = session{u, now.Add(20 * time.Minute)}
+			cookie(w, "sid", id, 1200)
+			cookie(w, "state", "", -1)
+			answer(w, true)
+			return
+		case "logout":
+			if !post {
+				fail(405)
+				return
+			}
+			delete(s.sessions, sid)
+			cookie(w, "sid", "", -1)
+			answer(w, true)
+			return
+		}
+		user = s.sessions[sid].user
+		if user == "" {
+			fail(401)
+			return
+		}
+	}
+	c, e := inventory(user, s.demo)
+	if e != nil {
+		fail(403)
+		return
+	}
+	if mode == "sites" {
+		answer(w, c)
+		return
+	}
+	name := q.Get("site")
+	if !slices.Contains(c.Sites, name) {
+		fail(403)
+		return
+	}
+	p := project{user, name, "", s.demo}
+	db, e := p.binding()
+	if e != nil {
+		fail(500)
+		return
+	}
+	if mode == "bind" && post {
+		db = q.Get("db")
+		if db != "" && !slices.Contains(c.Databases, db) {
+			fail(403)
+			return
+		}
+		if e = p.store("binding", []byte(db)); e != nil {
+			fail(500)
+			return
+		}
+		answer(w, true)
+		return
+	}
+	if db != "" && !slices.Contains(c.Databases, db) {
+		fail(412)
+		return
+	}
+	p.DB = db
+	if mode != "state" && mode != "export" && mode != "publish" && mode != "check" {
+		fail(404)
+		return
+	}
+	old, e := p.read()
+	if e != nil {
+		log.Print("read ", user, " ", name, " ", e)
+		fail(500)
+		return
+	}
+	rev := revision(old, db)
+	if mode == "export" && !post {
+		b, e := download(old)
+		if e != nil {
+			fail(500)
+			return
+		}
+		w.Header().Set("Content-Disposition", "attachment; filename="+name+".zip")
+		w.Header().Set("Content-Type", "application/zip")
+		w.Write(b)
+		return
+	}
+	hist, e := p.history()
+	if e != nil {
+		fail(500)
+		return
+	}
+	if mode == "state" {
+		answer(w, map[string]any{"rev": rev, "db": db, "history": hist, "files": len(old)})
+		return
+	}
+	if !post || q.Get("rev") != rev {
+		fail(409)
+		return
+	}
+	var next site
+	withDB := q.Get("sql") == "yes"
+	if id := q.Get("version"); id != "" {
+		i := slices.IndexFunc(hist, func(v version) bool { return v.ID == id })
+		if i < 0 || withDB && hist[i].DB != db {
+			fail(409)
+			return
+		}
+		b, err := os.ReadFile(filepath.Join(p.dir(), id+".zip"))
+		if err != nil {
+			fail(500)
+			return
+		}
+		next, e = decode(b, false)
+	} else {
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, zipLimit))
+		if err != nil {
+			fail(413)
+			return
+		}
+		next, e = unpack(b)
+	}
+	if e != nil {
+		fail(400)
+		return
+	}
+	hasSQL := len(next[dumpName]) > 0
+	if withDB && (!hasSQL || db == "") {
+		fail(412)
+		return
+	}
+	if !withDB {
+		delete(next, dumpName)
+		if db != "" {
+			next[dumpName] = old[dumpName]
+		}
+	}
+	if !valid(next) {
+		fail(413)
+		return
+	}
+	diff := changes(old, next)
+	digest := revision(next, db)
+	if mode == "publish" {
+		if q.Get("digest") != digest || len(diff) == 0 {
+			fail(409)
+			return
+		}
+		if e = p.apply(old, next); e != nil {
+			log.Printf("apply %s %s error %T", user, name, e)
+			fail(500)
+			return
+		}
+		log.Print("published ", user, " ", name, " sql=", withDB)
+	}
+	answer(w, map[string]any{"diff": diff, "digest": digest, "sql": hasSQL})
+}
+func frontend(api http.Handler, host string) http.Handler {
 	mux := http.NewServeMux()
 	root, _ := fs.Sub(assets, "web")
 	mux.Handle("/", http.FileServerFS(root))
-	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		fail := func(code int) { http.Error(w, http.StatusText(code), code) }
-		w.Header().Set("Cache-Control", "no-store")
-		mode := strings.TrimPrefix(r.URL.Path, "/api/")
-		if r.Method == "GET" && (mode == "backup" || mode == "ai") {
-			w.Header().Set("Content-Disposition", "attachment; filename=portfolio-"+mode+".zip")
-			w.Header().Set("Content-Type", "application/zip")
-			if e := download(w, current, mode == "ai"); e != nil {
-				log.Print(e)
-			}
-			return
-		}
-		diff := map[string][]string{}
-		if r.Method == "POST" {
-			if r.Header.Get("X-CleverDrop") != "local" {
-				fail(403)
-				return
-			}
-			if r.URL.Query().Get("rev") != fmt.Sprint(rev) {
-				fail(409)
-				return
-			}
-			switch mode {
-			case "undo":
-				if previous == nil {
-					fail(409)
-					return
-				}
-				current, previous = previous, nil
-				rev++
-			case "check", "publish":
-				b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
-				if e != nil {
-					fail(413)
-					return
-				}
-				next, e := unpack(b)
-				if e != nil {
-					fail(400)
-					return
-				}
-				for n, v := range next {
-					if old, ok := current[n]; !ok {
-						diff["+"] = append(diff["+"], n)
-					} else if !bytes.Equal(v, old) {
-						diff["~"] = append(diff["~"], n)
-					}
-				}
-				for n := range current {
-					if _, ok := next[n]; !ok {
-						diff["−"] = append(diff["−"], n)
-					}
-				}
-				if mode == "publish" && len(diff) > 0 {
-					previous, current = current, next
-					rev++
-				}
-			default:
-				fail(404)
-				return
-			}
-		} else if mode != "state" || r.Method != "GET" {
-			fail(404)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"rev": rev, "files": len(current), "undo": previous != nil, "diff": diff})
-	})
+	mux.Handle("/api/", api)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != "127.0.0.1:9180" {
-			http.Error(w, "Local only", 403)
+		if r.Host != host {
+			http.Error(w, "Host", 403)
 			return
 		}
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		mux.ServeHTTP(w, r)
 	})
 }
 func main() {
-	log.Print("CleverDrop http://127.0.0.1:9180")
-	s := http.Server{Addr: "127.0.0.1:9180", Handler: app(), ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second}
-	log.Fatal(s.ListenAndServe())
+	if len(os.Args) == 4 && os.Args[1] == "worker" {
+		if work(os.Args[2], os.Args[3]) != nil {
+			os.Exit(1)
+		}
+		return
+	}
+	srv := &http.Server{ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 120 * time.Second, WriteTimeout: 360 * time.Second}
+	s := &server{sessions: map[string]session{}}
+	host := os.Getenv("CD_HOST")
+	switch strings.Join(os.Args[1:], " ") {
+	case "agent":
+		b, e := os.ReadFile("/etc/cleverdrop/key")
+		if e != nil || len(b) < 64 || host == "" {
+			log.Fatal("agent config")
+		}
+		s.key = []byte(strings.TrimSpace(string(b)))
+		os.Remove(sock)
+		l, e := net.Listen("unix", sock)
+		if e != nil {
+			log.Fatal(e)
+		}
+		if e = os.Chmod(sock, 0660); e != nil {
+			log.Fatal(e)
+		}
+		srv.Handler = http.HandlerFunc(s.api)
+		log.Fatal(srv.Serve(l))
+	case "web":
+		proxy := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.Out.URL.Scheme = "http"; r.Out.URL.Host = "agent" }, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", sock)
+		}}}
+		srv.Handler = frontend(proxy, host)
+		const webSock = "/run/cleverdrop-web/web.sock"
+		os.Remove(webSock)
+		l, e := net.Listen("unix", webSock)
+		if e != nil {
+			log.Fatal(e)
+		}
+		if e = os.Chmod(webSock, 0660); e != nil {
+			log.Fatal(e)
+		}
+		log.Fatal(srv.Serve(l))
+	case "":
+		s.demo = true
+		dir, e := os.MkdirTemp("", "cleverdrop-")
+		if e != nil {
+			log.Fatal(e)
+		}
+		stateDir = dir
+		srv.Handler = frontend(http.HandlerFunc(s.api), "127.0.0.1:9180")
+	default:
+		log.Fatal("unknown mode")
+	}
+	srv.Addr = "127.0.0.1:9180"
+	fmt.Println("CleverDrop", srv.Addr)
+	log.Fatal(srv.ListenAndServe())
 }

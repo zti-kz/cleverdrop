@@ -1,0 +1,15 @@
+[Unit]
+Description=CleverDrop local HestiaCP agent
+After=network.target mariadb.service
+[Service]
+Group=cleverdrop
+RuntimeDirectory=cleverdrop
+RuntimeDirectoryMode=0750
+EnvironmentFile=/etc/cleverdrop/server
+ExecStart=/opt/cleverdrop/cleverdrop agent
+Restart=on-failure
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0022
+[Install]
+WantedBy=multi-user.target
