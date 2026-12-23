@@ -91,7 +91,8 @@ umask 022
 v-change-web-domain-proxy-tpl "$admin" "$host" cleverdrop
 nginx -t
 systemctl reload nginx
-curl -fsS "https://$host/" | grep -q 'CleverDrop for HestiaCP' || fail 'Verify proxy before clearing existing files'
+ip=$(v-list-web-domains "$admin" json | python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]]["IP"])' "$host")
+curl --resolve "$host:443:$ip" -fsS "https://$host/" | grep -q 'CleverDrop for HestiaCP' || fail 'Verify proxy before clearing existing files'
 if [[ -n $owner && -z ${update:-} ]]; then
   runuser -u "$admin" -- find "$dir/public_html" -xdev -mindepth 1 -delete
 fi

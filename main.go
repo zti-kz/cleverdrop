@@ -87,6 +87,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		sid := value(r, "sid")
 		switch mode {
 		case "login":
+			w.Header().Set("Referrer-Policy", "strict-origin")
 			if len(s.sessions) > 4096 {
 				fail(429)
 				return
@@ -276,7 +277,7 @@ func frontend(api http.Handler, host string) http.Handler {
 			return
 		}
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Referrer-Policy", "strict-origin")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		mux.ServeHTTP(w, r)
 	})
