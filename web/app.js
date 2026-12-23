@@ -7,6 +7,7 @@ milestones:['История развития','Даму тарихы','Project h
 design:['Тёмная тема, новый логотип и единое оформление входа с HestiaCP.','Қараңғы тақырып, жаңа логотип және HestiaCP стиліндегі кіру беті.','Dark theme, new logo and login layout aligned with HestiaCP.'],
 integration:['Вход через HestiaCP, переключение пользователей и экспорт сайта с базой данных.','HestiaCP арқылы кіру, пайдаланушыны ауыстыру және сайтты дерекқормен экспорттау.','HestiaCP sign-in, account switching and site exports with a database.'],
 start:['Первый прототип. Проверка ZIP, резервные копии и восстановление сайта.','Алғашқы үлгі. ZIP тексеру, сақтық көшірме және сайтты қалпына келтіру.','First prototype with ZIP review, backups and site recovery.'],
+installGuide:['Установка и обновление ↗','Орнату және жаңарту ↗','Installation and updates ↗'],
 allReleases:['Все релизы на GitHub ↗','GitHub-тағы барлық шығарылымдар ↗','All releases on GitHub ↗'],
 closeDialog:['Закрыть','Жабу','Close'],
 manager:['Файлы','Файлдар','Files'],
