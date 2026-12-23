@@ -1,8 +1,10 @@
 package main
 
 import (
-	"bytes"
+	"archive/zip"
 	"context"
+	"encoding/json"
+	"errors"
 	"golang.org/x/sys/unix"
 	"io"
 	"io/fs"
@@ -11,39 +13,44 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
-	"strings"
+
 	"syscall"
 	"time"
 )
 
-func worker(p project, b []byte) ([]byte, error) {
+func invoke(p project, mode string, input io.Reader, output io.Writer) error {
 	u, e := user.Lookup(p.User)
 	if e != nil {
-		return nil, e
+		return e
 	}
 	uid, e := strconv.ParseUint(u.Uid, 10, 32)
 	if e != nil || uid < 1000 {
-		return nil, invalid
+		return invalid
 	}
 	gid, e := strconv.ParseUint(u.Gid, 10, 32)
 	if e != nil || gid == 0 {
-		return nil, invalid
+		return invalid
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 240*time.Second)
 	defer cancel()
-	mode := "read"
-	if b != nil {
-		mode = "write"
-	}
 	exe, e := os.Executable()
 	if e != nil {
-		return nil, e
+		return e
 	}
 	cmd := exec.CommandContext(ctx, exe, "worker", mode, "/home/"+p.User+"/web/"+p.Domain)
+	if p.DB != "" {
+		cmd.Args = append(cmd.Args, "db")
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}}
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
-	cmd.Stdin = bytes.NewReader(b)
-	return output(cmd, zipLimit)
+	cmd.Stdin = input
+	cmd.Stdout = output
+	err := cmd.Run()
+	var x *exec.ExitError
+	if errors.As(err, &x) && x.ExitCode() == 2 {
+		return tooBig
+	}
+	return err
 }
 func work(mode, dir string) error {
 	if os.Geteuid() == 0 {
@@ -58,57 +65,67 @@ func work(mode, dir string) error {
 	if e != nil || !info.IsDir() {
 		return invalid
 	}
-	if mode == "read" {
-		s := site{}
-		left := int64(limit)
-		r, e := os.OpenRoot(root)
+	if mode == "read" || mode == "scan" {
+		m := manifest{Hashes: site{}}
+		var z *zip.Writer
+		if mode == "read" {
+			z = zip.NewWriter(os.Stdout)
+		}
+		add := func(n string, r io.Reader) error {
+			var dst io.Writer = io.Discard
+			if z != nil {
+				var err error
+				dst, err = z.Create(n)
+				if err != nil {
+					return err
+				}
+			}
+			return m.add(n, r, dst)
+		}
+		rootDir, e := os.OpenRoot(root)
 		if e != nil {
 			return e
 		}
-		defer r.Close()
-		e = fs.WalkDir(r.FS(), ".", func(n string, d fs.DirEntry, e error) error {
-			if e != nil {
-				return e
+		defer rootDir.Close()
+		e = fs.WalkDir(rootDir.FS(), ".", func(n string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
 			}
 			if d.IsDir() {
 				return nil
 			}
-			if !d.Type().IsRegular() || len(s) >= maxEntries-1 || !safe(n) {
+			if !d.Type().IsRegular() {
 				return invalid
 			}
-			f, e := r.Open(n)
-			if e != nil {
-				return e
+			f, err := rootDir.Open(n)
+			if err != nil {
+				return err
 			}
 			defer f.Close()
-			b, e := io.ReadAll(io.LimitReader(f, left+1))
-			left -= int64(len(b))
-			if e != nil || left < 0 {
-				return invalid
-			}
-			s["public_html/"+n] = b
-			return nil
+			return add("public_html/"+n, f)
 		})
 		if e != nil {
 			return e
 		}
-		b, e := download(s)
+		if os.Args != nil && len(os.Args) > 4 && os.Args[4] == "db" {
+			if e = add(dumpName, os.Stdin); e != nil {
+				return e
+			}
+		}
+		if z == nil {
+			return json.NewEncoder(os.Stdout).Encode(m)
+		}
+		f, e := z.Create(note)
 		if e != nil {
 			return e
 		}
-		_, e = os.Stdout.Write(b)
-		return e
+		if _, e = io.WriteString(f, instructions); e != nil {
+			return e
+		}
+		return z.Close()
 	}
 	if mode != "write" {
 		return invalid
-	}
-	b, e := io.ReadAll(io.LimitReader(os.Stdin, zipLimit+1))
-	if e != nil || len(b) > zipLimit {
-		return invalid
-	}
-	s, e := decode(b, false)
-	if e != nil {
-		return e
 	}
 	// Hestia usually sets web/<domain> to 0551. Restore the original
 	// permissions via the same descriptor even if the directory is renamed.
@@ -132,17 +149,8 @@ func work(mode, dir string) error {
 		return e
 	}
 	defer os.RemoveAll(stage)
-	for n, v := range s {
-		if n == dumpName {
-			continue
-		}
-		f := filepath.Join(stage, strings.TrimPrefix(n, "public_html/"))
-		if e = os.MkdirAll(filepath.Dir(f), 0755); e != nil {
-			return e
-		}
-		if e = os.WriteFile(f, v, 0644); e != nil {
-			return e
-		}
+	if _, _, e = inspect(os.Stdin, false, stage); e != nil {
+		return e
 	}
 	if e = os.Chmod(stage, info.Mode().Perm()); e != nil {
 		return e

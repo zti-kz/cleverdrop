@@ -1,0 +1,297 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const projectLimit = 512 << 20
+const wireLimit = 530 << 20
+const fileLimit = 50000
+
+var tooBig = errors.New("project limit")
+var dbError = errors.New("database unavailable")
+
+type manifest struct {
+	Hashes site
+	Size   int64
+}
+
+func (m *manifest) add(n string, r io.Reader, out io.Writer) error {
+	if !safe(n) || len(m.Hashes) >= fileLimit {
+		return invalid
+	}
+	if _, ok := m.Hashes[n]; ok {
+		return invalid
+	}
+	h := sha256.New()
+	written, e := io.Copy(io.MultiWriter(h, out), io.LimitReader(r, projectLimit-m.Size+1))
+	if e != nil {
+		return e
+	}
+	m.Size += written
+	if m.Size > projectLimit {
+		return tooBig
+	}
+	m.Hashes[n] = h.Sum(nil)
+	return nil
+}
+func inspect(f *os.File, index bool, dest string) (manifest, []byte, error) {
+	m := manifest{Hashes: site{}}
+	st, e := f.Stat()
+	if e != nil || st.Size() > wireLimit {
+		return m, nil, tooBig
+	}
+	z, e := zip.NewReader(f, st.Size())
+	if e != nil {
+		return m, nil, invalid
+	}
+	if len(z.File) > fileLimit+2 {
+		return m, nil, tooBig
+	}
+	wrapped := false
+	for _, item := range z.File {
+		if strings.HasPrefix(item.Name, "public_html/") {
+			wrapped = true
+		}
+	}
+	var sql bytes.Buffer
+	gotIndex := false
+	for _, item := range z.File {
+		n := strings.TrimSuffix(item.Name, "/")
+		if !safe(n) {
+			return m, nil, invalid
+		}
+		if item.FileInfo().IsDir() {
+			continue
+		}
+		if !item.Mode().IsRegular() {
+			return m, nil, invalid
+		}
+		if n == note {
+			continue
+		}
+		if !wrapped && n != dumpName {
+			n = "public_html/" + n
+		}
+		if n != dumpName && !strings.HasPrefix(n, "public_html/") {
+			return m, nil, invalid
+		}
+		if item.UncompressedSize64 > uint64(projectLimit-m.Size) || n == dumpName && item.UncompressedSize64 > limit {
+			return m, nil, tooBig
+		}
+		if n == "public_html/index.html" || n == "public_html/index.php" || n == "public_html/index.htm" {
+			gotIndex = gotIndex || item.UncompressedSize64 > 0
+		}
+		r, e := item.Open()
+		if e != nil {
+			return m, nil, invalid
+		}
+		var target io.Writer = io.Discard
+		var file *os.File
+		if n == dumpName {
+			if dest == "" {
+				target = &sql
+			}
+		} else if dest != "" {
+			path := filepath.Join(dest, strings.TrimPrefix(n, "public_html/"))
+			if e = os.MkdirAll(filepath.Dir(path), 0755); e == nil {
+				file, e = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+			}
+			if e != nil {
+				r.Close()
+				return m, nil, e
+			}
+			target = file
+		}
+		e = m.add(n, r, target)
+		r.Close()
+		if file != nil {
+			if err := file.Close(); e == nil {
+				e = err
+			}
+		}
+		if e != nil {
+			return m, nil, e
+		}
+	}
+	if index && !gotIndex {
+		return m, nil, invalid
+	}
+	return m, sql.Bytes(), nil
+}
+func dispose(f *os.File) { f.Close(); os.Remove(f.Name()) }
+func (p project) capture(archive *os.File) (manifest, error) {
+	var m manifest
+	var sql []byte
+	var e error
+	if p.DB != "" {
+		sql, e = dump(p.DB)
+		if e != nil {
+			return m, dbError
+		}
+	}
+	if archive == nil {
+		var buf bytes.Buffer
+		if e = invoke(p, "scan", bytes.NewReader(sql), &buf); e == nil {
+			e = json.Unmarshal(buf.Bytes(), &m)
+		}
+	} else {
+		if e = invoke(p, "read", bytes.NewReader(sql), archive); e == nil {
+			m, _, e = inspect(archive, false, "")
+		}
+	}
+	return m, e
+}
+func (p project) serve(w http.ResponseWriter, r *http.Request, mode string) {
+	q := r.URL.Query()
+	fail := func(code int) { http.Error(w, http.StatusText(code), code) }
+	report := func(e error) {
+		log.Printf("%s %s %s: %v", mode, p.User, p.Domain, e)
+		switch {
+		case errors.Is(e, tooBig):
+			fail(413)
+		case errors.Is(e, dbError):
+			fail(424)
+		default:
+			fail(422)
+		}
+	}
+	if e := os.MkdirAll(p.dir(), 0700); e != nil {
+		fail(500)
+		return
+	}
+	var backup *os.File
+	var e error
+	if mode == "publish" || mode == "export" {
+		backup, e = os.CreateTemp(p.dir(), ".snapshot-")
+		if e != nil {
+			fail(507)
+			return
+		}
+		defer dispose(backup)
+	}
+	old, e := p.capture(backup)
+	if e != nil {
+		report(e)
+		return
+	}
+	if mode == "export" {
+		if _, e = backup.Seek(0, 0); e != nil {
+			fail(500)
+			return
+		}
+		st, e := backup.Stat()
+		if e != nil {
+			fail(500)
+			return
+		}
+		w.Header().Set("Content-Disposition", "attachment; filename="+p.Domain+".zip")
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Length", strconv.FormatInt(st.Size(), 10))
+		io.Copy(w, backup)
+		return
+	}
+	hist, e := p.history()
+	if e != nil {
+		fail(500)
+		return
+	}
+	rev := revision(old.Hashes, p.DB)
+	if mode == "state" {
+		answer(w, map[string]any{"rev": rev, "db": p.DB, "history": hist, "files": len(old.Hashes), "bytes": old.Size})
+		return
+	}
+	if r.Method != "POST" || q.Get("rev") != rev {
+		fail(409)
+		return
+	}
+	withDB := q.Get("sql") == "yes"
+	var file *os.File
+	if id := q.Get("version"); id != "" {
+		i := slices.IndexFunc(hist, func(v version) bool { return v.ID == id })
+		if i < 0 || withDB && hist[i].DB != p.DB {
+			fail(409)
+			return
+		}
+		file, e = os.Open(filepath.Join(p.dir(), id+".zip"))
+		if e != nil {
+			fail(404)
+			return
+		}
+		defer file.Close()
+	} else {
+		file, e = os.CreateTemp(p.dir(), ".upload-")
+		if e != nil {
+			fail(507)
+			return
+		}
+		defer dispose(file)
+		if _, e = io.Copy(file, http.MaxBytesReader(w, r.Body, wireLimit)); e != nil {
+			fail(413)
+			return
+		}
+	}
+	next, sql, e := inspect(file, q.Get("version") == "", "")
+	if e != nil {
+		if errors.Is(e, tooBig) {
+			fail(413)
+		} else {
+			fail(400)
+		}
+		return
+	}
+	if withDB && (len(sql) == 0 || p.DB == "") {
+		fail(412)
+		return
+	}
+	if !withDB {
+		delete(next.Hashes, dumpName)
+		if p.DB != "" {
+			next.Hashes[dumpName] = old.Hashes[dumpName]
+		}
+	}
+	diff := changes(old.Hashes, next.Hashes)
+	digest := revision(next.Hashes, p.DB)
+	if mode == "publish" {
+		if q.Get("digest") != digest || len(diff) == 0 {
+			fail(409)
+			return
+		}
+		id := time.Now().UTC().Format("20060102T150405.000000000") + "-" + p.DB + ".zip"
+		if backup.Sync() != nil || os.Rename(backup.Name(), filepath.Join(p.dir(), id)) != nil {
+			fail(507)
+			return
+		}
+		publish := func() error { return invoke(p, "write", file, io.Discard) }
+		if withDB && !bytes.Equal(old.Hashes[dumpName], next.Hashes[dumpName]) {
+			e = deployDatabase(p.DB, sql, publish)
+			if e != nil {
+				log.Printf("database deploy %s %T", p.Domain, e)
+				fail(424)
+				return
+			}
+		} else if e = publish(); e != nil {
+			report(e)
+			return
+		}
+		for len(hist) >= 5 {
+			os.Remove(filepath.Join(p.dir(), hist[len(hist)-1].ID+".zip"))
+			hist = hist[:len(hist)-1]
+		}
+		log.Print("published ", p.User, " ", p.Domain, " sql=", withDB)
+	}
+	answer(w, map[string]any{"diff": diff, "digest": digest, "sql": len(sql) > 0})
+}

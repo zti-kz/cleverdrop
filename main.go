@@ -131,9 +131,28 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	actor := user
+	if q.Get("owner") != "" {
+		user = q.Get("owner")
+	}
 	lane := &s.lanes[sha256.Sum256([]byte(user))[0]%8]
 	s.mu.Unlock()
 	locked = false
+	var users []string
+	if actor != user || mode == "sites" {
+		if s.demo && user != actor {
+			fail(403)
+			return
+		}
+		if !s.demo {
+			var err error
+			users, err = allowed(actor, user, mode == "sites")
+			if err != nil {
+				fail(403)
+				return
+			}
+		}
+	}
 	lane.Lock()
 	defer lane.Unlock()
 	c, e := inventory(user, s.demo)
@@ -142,6 +161,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if mode == "sites" {
+		c.Users = users
 		answer(w, c)
 		return
 	}
@@ -174,8 +194,16 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.DB = db
-	if mode != "state" && mode != "export" && mode != "publish" && mode != "check" {
+	if mode != "metadata" && mode != "state" && mode != "export" && mode != "publish" && mode != "check" {
 		fail(404)
+		return
+	}
+	if mode == "metadata" {
+		answer(w, map[string]string{"db": db})
+		return
+	}
+	if !s.demo {
+		p.serve(w, r, mode)
 		return
 	}
 	old, e := p.read()
@@ -283,8 +311,11 @@ func frontend(api http.Handler, host string) http.Handler {
 	})
 }
 func main() {
-	if len(os.Args) == 4 && os.Args[1] == "worker" {
-		if work(os.Args[2], os.Args[3]) != nil {
+	if len(os.Args) >= 4 && os.Args[1] == "worker" {
+		if err := work(os.Args[2], os.Args[3]); err != nil {
+			if err == tooBig {
+				os.Exit(2)
+			}
 			os.Exit(1)
 		}
 		return

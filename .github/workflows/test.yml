@@ -14,7 +14,7 @@ jobs:
       - run: go test -race ./...
       - run: go vet ./...
       - run: node --check web/app.js
-      - run: node --check web/folder.js && bash -n install.sh && php -l deploy/index.php
+      - run: bash -n install.sh && php -l deploy/index.php
       - name: Verify MariaDB export and staged import on disposable runner
         run: |
           sudo systemctl stop mysql || true

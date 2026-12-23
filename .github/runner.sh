@@ -8,6 +8,7 @@ sudo useradd --system --user-group cleverdrop
 sudo useradd -m cdstudent
 sudo install -d -o cdstudent -g cdstudent -m 551 /home/cdstudent/web/lesson.test
 sudo install -d -o cdstudent -g www-data -m 751 /home/cdstudent/web/lesson.test/public_html
+sudo -u cdstudent truncate -s 75M /home/cdstudent/web/lesson.test/public_html/large.bin
 echo demo | sudo -u cdstudent tee /home/cdstudent/web/lesson.test/public_html/index.html >/dev/null
 sudo install -d /etc/cleverdrop /usr/local/hestia/bin
 echo 'CD_HOST=drop.test
@@ -17,7 +18,8 @@ fixture(){
   printf '#!/bin/sh\necho %s\n' "'$2'" | sudo tee "/usr/local/hestia/bin/v-list-$1" >/dev/null
   sudo chmod +x "/usr/local/hestia/bin/v-list-$1"
 }
-fixture user '{"cdstudent":{"SUSPENDED":"no"}}'
+fixture user '{"admin":{"SUSPENDED":"no","ROLE":"admin"},"cdstudent":{"SUSPENDED":"no","ROLE":"user"}}'
+fixture users '{"admin":{"SUSPENDED":"no","ROLE":"admin"},"cdstudent":{"SUSPENDED":"no","ROLE":"user"}}' 
 fixture web-domains '{"lesson.test":{"SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/lesson.test/public_html/"}}'
 fixture databases '{"cdstudent_db":{"SUSPENDED":"no","HOST":"localhost","TYPE":"mysql"}}'
 sudo mariadb -e 'CREATE DATABASE cdstudent_db; CREATE TABLE cdstudent_db.lesson(id int); INSERT INTO cdstudent_db.lesson VALUES (1)'

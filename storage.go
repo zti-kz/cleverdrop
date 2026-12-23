@@ -21,13 +21,14 @@ var domain = regexp.MustCompile("^[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]$")
 var database = regexp.MustCompile("^[a-zA-Z0-9_]{1,64}$")
 
 type record struct {
-	Suspended, Type, Host string
-	Root                  string `json:"DOCUMENT_ROOT"`
+	Suspended, Type, Host, Role string
+	Root                        string `json:"DOCUMENT_ROOT"`
 }
 type catalog struct {
 	User             string
 	Sites, Databases []string
 	Demo             bool
+	Users            []string
 }
 type project struct {
 	User, Domain, DB string
@@ -41,7 +42,11 @@ var stateDir = base
 func cli(kind, user string) (map[string]record, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	b, e := exec.CommandContext(ctx, "/usr/local/hestia/bin/v-list-"+kind, user, "json").Output()
+	args := []string{user, "json"}
+	if kind == "users" {
+		args = []string{"json"}
+	}
+	b, e := exec.CommandContext(ctx, "/usr/local/hestia/bin/v-list-"+kind, args...).Output()
 	if e != nil {
 		return nil, e
 	}
@@ -51,9 +56,9 @@ func cli(kind, user string) (map[string]record, error) {
 }
 func inventory(user string, demo bool) (catalog, error) {
 	if demo {
-		return catalog{"student", []string{"portfolio.local"}, []string{}, true}, nil
+		return catalog{"student", []string{"portfolio.local"}, []string{}, true, nil}, nil
 	}
-	c := catalog{user, []string{}, []string{}, false}
+	c := catalog{user, []string{}, []string{}, false, nil}
 	if !account.MatchString(user) {
 		return c, invalid
 	}
@@ -158,46 +163,46 @@ func (p project) snapshot(s site) error {
 	}
 	return nil
 }
-func (p project) read() (site, error) {
-	if p.Demo {
-		return sample, nil
-	}
-	b, e := worker(p, nil)
-	if e != nil {
-		return nil, e
-	}
-	s, e := decode(b, false)
-	if e != nil {
-		return nil, e
-	}
-	if p.DB != "" {
-		s[dumpName], e = dump(p.DB)
-		if e != nil {
-			return nil, e
-		}
-	}
-	if !valid(s) {
-		return nil, invalid
-	}
-	return s, nil
-}
+func (p project) read() (site, error) { return sample, nil }
 func (p project) apply(old, next site) error {
 	if e := p.snapshot(old); e != nil {
 		return e
 	}
-	if p.Demo {
-		sample = next
-		return nil
+	sample = next
+	return nil
+}
+func allowed(actor, target string, list bool) ([]string, error) {
+	if !account.MatchString(actor) {
+		return nil, invalid
 	}
-	data, e := download(next)
+	u, e := cli("user", actor)
+	if e != nil || u[actor].Suspended != "no" {
+		return nil, invalid
+	}
+	if u[actor].Role != "admin" {
+		if target != actor {
+			return nil, invalid
+		}
+		return nil, nil
+	}
+	if target == actor && !list {
+		return nil, nil
+	}
+	all, e := cli("users", "")
 	if e != nil {
-		return e
+		return nil, e
 	}
-	publish := func() error { _, err := worker(p, data); return err }
-	if !bytes.Equal(old[dumpName], next[dumpName]) {
-		return deployDatabase(p.DB, next[dumpName], publish)
+	users := []string{actor}
+	for n, r := range all {
+		if n != actor && account.MatchString(n) && r.Suspended == "no" && r.Role == "user" {
+			users = append(users, n)
+		}
 	}
-	return publish()
+	if !slices.Contains(users, target) {
+		return nil, invalid
+	}
+	slices.Sort(users)
+	return users, nil
 }
 
 type bounded struct {

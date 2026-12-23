@@ -27,11 +27,18 @@ key = Path("/etc/cleverdrop/key").read_bytes().strip()
 sign = hmac.new(key, (cookies["__Host-cdstate"]+".cdstudent").encode(), hashlib.sha256)
 call("auth", b"", {"X-CD-User":"cdstudent","X-CD-Signature":sign.hexdigest()})
 assert call("sites")["Sites"] == ["lesson.test"]
-q = "?site=lesson.test"
+call("sites?owner=admin",code=403)
+assert not call("sites")["Users"]
+call("login",code=303)
+sign = hmac.new(key, (cookies["__Host-cdstate"]+".admin").encode(), hashlib.sha256)
+call("auth", b"", {"X-CD-User":"admin","X-CD-Signature":sign.hexdigest()})
+assert "cdstudent" in call("sites")["Users"]
+call("sites?owner=outsider",code=403)
+q = "?site=lesson.test&owner=cdstudent"
 call("bind"+q+"&db=cdstudent_db", b"")
 rev = call("state"+q)["rev"]
 source = zipfile.ZipFile(io.BytesIO(call("export"+q)))
-assert set(source.namelist()) == {"PROJECT.md","database.sql","public_html/index.html"}
+assert set(source.namelist()) == {"PROJECT.md","database.sql","public_html/index.html","public_html/large.bin"}
 assert b"INSERT INTO" in source.read("database.sql")
 buf = io.BytesIO()
 with zipfile.ZipFile(buf,"w") as z:

@@ -32,7 +32,7 @@ func TestWorkflow(t *testing.T) {
 		}
 		return w.Body.Bytes()
 	}
-	for _, n := range []string{"/", "/style.css", "/folder.js", "/app.js", "/logo.svg", "/api/sites"} {
+	for _, n := range []string{"/", "/style.css", "/app.js", "/logo.svg", "/api/sites"} {
 		call("GET", n, nil, 200)
 	}
 	call("GET", "/api/state?site=other", nil, 403)

@@ -3,7 +3,7 @@ server {
     server_name %domain_idn% %alias_idn%;
     ssl_certificate %ssl_pem%;
     ssl_certificate_key %ssl_key%;
-    client_max_body_size 70m;
+    client_max_body_size 530m;
     location / {
         proxy_set_header Host $host;
         proxy_pass http://unix:/run/cleverdrop-web/web.sock:;
