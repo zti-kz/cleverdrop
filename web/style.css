@@ -40,7 +40,14 @@ svg{width:46px;padding:11px;background:var(--soft);border-radius:14px;fill:none;
 #drop{border:2px dashed #8aafe7;padding:23px}
 #drop.over{background:var(--soft);border-color:var(--accent)}
 #warn{font-size:13px;margin:15px 4px 22px}
-#versions{margin-top:12px}
+#changes summary{display:flex;align-items:center;gap:8px;width:fit-content;cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;padding:9px 13px;border-radius:10px;list-style:none;background:var(--soft)}
+#changes summary::-webkit-details-marker{display:none}
+#changes summary:hover{background:var(--hover)}
+#changes summary svg{width:18px;padding:0;margin:0;background:none;border-radius:0}
+#changes summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:-3px 2px 0 5px}
+#changes[open] summary::after{transform:rotate(225deg);margin-top:4px}
+#versions{margin-top:10px;padding:0 18px;background:var(--paper);border:1px solid var(--line);border-radius:15px}
+#versions .row:first-child{border:0}
 .row{border-top:1px solid var(--line);justify-content:space-between;flex-wrap:wrap;padding:12px 0}
 .row button{font-size:14px;min-height:36px}
 #review{margin-bottom:18px}

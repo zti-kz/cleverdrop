@@ -22,8 +22,8 @@ none:['Без базы','Дерекқорсыз','No database'],demo:['Демо 
 warn:['ZIP включает все файлы и выбранную базу. Проверьте пароли и личные данные перед отправкой ИИ.','ZIP ішінде барлық файлдар мен таңдалған дерекқор бар. ЖИ-ге жібермес бұрын құпиясөздер мен жеке деректерді тексеріңіз.','ZIP contains all files and the selected database. Check credentials and personal data before sharing with AI.'],
 review:['+ Добавить · ~ Изменить · − Удалить','+ Қосу · ~ Өзгерту · − Жою','+ Add · ~ Change · − Delete'],
 sql:['Выполнить SQL с заменой данных','Деректерді SQL арқылы ауыстыру','Run SQL and replace data'],
-publish:['Опубликовать','Жариялау','Publish'],history:['Предыдущие версии','Алдыңғы нұсқалар','Previous versions'],
-empty:['Пока нет версий','Нұсқалар жоқ','No versions yet'],restore:['Восстановить','Қалпына келтіру','Restore'],
+publish:['Опубликовать','Жариялау','Publish'],history:['История изменений','Өзгерістер тарихы','Change history'],
+restore:['Восстановить','Қалпына келтіру','Restore'],
 confirm:['Заменить файлы сайта','Сайт файлдарын ауыстыру','Replace site files'],
 confirmDB:['Данные выбранной базы будут перезаписаны!','Таңдалған дерекқор қайта жазылады!','Selected database will be overwritten!'],
 wait:['Обработка…','Өңделуде…','Working…'],done:['Опубликовано','Жарияланды','Published'],
@@ -91,7 +91,10 @@ async function sites(){
  await load()
 }
 async function load(){
- reset();current=null;$('#versions').replaceChildren()
+ reset();current=null
+ $('#changes').open=false
+ $('#changes').hidden=true
+ $('#versions').replaceChildren()
  $('#info').textContent=t('files')
  $('#choose').disabled=true
  $('#db').value=''
@@ -101,11 +104,11 @@ async function load(){
  current=await api('state')
  $('#choose').disabled=false
  if(current.bytes)$('#info').textContent+=' · '+(current.bytes/1048576).toFixed(1)+' MiB'
- if(!current.history.length)$('#versions').textContent=t('empty')
+ $('#changes').hidden=!current.history.length
  for(const v of current.history){
    const b=document.createElement('button'),row=document.createElement('div')
    row.className='row'
-   row.textContent=new Date(v.Date).toLocaleString()+'  '+v.DB
+   row.textContent=new Date(v.Date).toLocaleString(document.documentElement.lang)+' · '+(v.DB||t('none'))
    b.textContent=t('restore')
    b.onclick=()=>run(()=>check({id:v.ID,name:row.firstChild.textContent}))
    row.append(b);$('#versions').append(row)
@@ -122,6 +125,7 @@ async function check(data){
  $('#filename').textContent=pending.name+' → '+$('#site').value
  $('pre').textContent=lines.join('\n')||t('same')
  $('#sqlLabel').hidden=!r.sql||!current.db
+ $('#changes').open=false
  $('#review').hidden=false;$('#publish').disabled=!lines.length
  $('#review').scrollIntoView({block:'nearest'})
 }
