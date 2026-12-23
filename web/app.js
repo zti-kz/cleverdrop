@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s)
 const strings={
 title:['Создавай с ИИ. Публикуй в один клик.','ЖИ көмегімен жаса. Бір шерту арқылы жарияла.','Create with AI. Publish in one click.'],
 login:['Войти через HestiaCP','HestiaCP арқылы кіру','Sign in with HestiaCP'],
-hint:['Войдите через панель, чтобы скачать проект или опубликовать новую версию сайта.','Жобаны жүктеп алу немесе сайтты жаңарту үшін панель арқылы кіріңіз.','Sign in to download your project or publish a new version.'],
+hint:['Используйте учётную запись HestiaCP. Если нужен пароль, панель откроется в отдельном окне.','HestiaCP тіркелгісін пайдаланыңыз. Құпиясөз қажет болса, панель бөлек терезеде ашылады.','Use your HestiaCP account. If a password is needed, the panel opens in a separate window.'],
 pick:['Выберите пользователя, чтобы открыть его сайты.','Сайттарды көру үшін пайдаланушыны таңдаңыз.','Choose an account to view its sites.'],
 projects:['Мои сайты','Менің сайттарым','My sites'],
 account:['Пользователь','Пайдаланушы','Account'],
@@ -39,7 +39,7 @@ const t=k=>(strings[k]||strings.error)[$('#lang').selectedIndex]
 document.documentElement.lang=$('#lang').value.toLowerCase()
 document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
 $('#lang').onchange=()=>{localStorage.lang=$('#lang').value;location.reload()}
-document.body.classList.toggle('dark',localStorage.theme==='dark')
+document.body.classList.toggle('dark',localStorage.theme!=='light')
 $('#theme').onclick=()=>localStorage.theme=document.body.classList.toggle('dark')?'dark':'light'
 let current,pending,digest,locked=false
 const message=(s,error=false)=>{
@@ -61,7 +61,7 @@ async function run(fn){
  }catch(e){
    $('#publish').disabled=true
    if(e.message==='401'){
-     $('#welcome').hidden=false
+     document.body.classList.add('signed-out');$('#welcome').hidden=false
      $('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
      message('')
    }else message(t(e.message),true)
@@ -77,7 +77,7 @@ async function sites(){
  reset();current=null;$('#project').hidden=true
  $('#siteBox').hidden=$('#dbBox').hidden=true
  const c=await api('sites')
- $('#dashboard').hidden=false
+ document.body.classList.remove('signed-out');$('#welcome').hidden=true;$('#dashboard').hidden=false
  $('#logout').hidden=c.Demo
  $('#user').textContent=c.Demo?t('demo'):c.User
  $('#account').hidden=!c.Users?.length
@@ -161,9 +161,46 @@ const drop=$('#drop')
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')}
 drop.ondragleave=()=>drop.classList.remove('over')
 drop.ondrop=e=>{e.preventDefault();drop.ondragleave();selectFile([...e.dataTransfer.files])}
-$('#logout').onclick=()=>run(async()=>{await api('logout',{},'');location.reload()})
+async function authenticate(user,signature){
+ await api('auth',{},'',{'X-CD-User':user,'X-CD-Signature':signature})
+ sessionStorage.removeItem('signedOut')
+}
+async function silentLogin(){
+ const {url}=await api('probe',{},'')
+ const response=await fetch(url,{credentials:'include',redirect:'error',signal:AbortSignal.timeout(6500)})
+ if(!response.ok)throw Error('401')
+ const {user,signature}=await response.json()
+ await authenticate(user,signature)
+}
+let panelWindow
+$('#login').onclick=e=>{
+ if(e.ctrlKey||e.metaKey||e.shiftKey)return
+ panelWindow=window.open('/api/login','cleverdropLogin','popup,width=720,height=700')
+ if(panelWindow){e.preventDefault();panelWindow.focus()}
+}
+window.addEventListener('message',e=>{
+ if(!panelWindow||e.origin!==location.origin||e.source!==panelWindow||e.data!=='cleverdrop-login')return
+ sessionStorage.removeItem('signedOut')
+ location.reload()
+})
+$('#logout').onclick=()=>run(async()=>{
+ await api('logout',{},'')
+ sessionStorage.signedOut='yes'
+ location.reload()
+})
 run(async()=>{
  const hash=location.hash.slice(1);history.replaceState(null,'','/')
- if(hash){const [u,s]=hash.split('.');await api('auth',{},'',{'X-CD-User':u,'X-CD-Signature':s})}
- await sites()
+ if(hash){
+   const [user,signature]=hash.split('.')
+   await authenticate(user,signature)
+   if(window.opener&&!window.opener.closed){
+     window.opener.postMessage('cleverdrop-login',location.origin)
+     window.close()
+   }
+ }
+ try{await sites()}catch(err){
+   if(err.message!=='401'||sessionStorage.signedOut||hash)throw err
+   try{await silentLogin()}catch{throw Error('401')}
+   await sites()
+ }
 })

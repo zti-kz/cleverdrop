@@ -86,7 +86,11 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		}
 		sid := value(r, "sid")
 		switch mode {
-		case "login":
+		case "login", "probe":
+			if mode == "probe" && !post {
+				fail(405)
+				return
+			}
 			w.Header().Set("Referrer-Policy", "strict-origin")
 			if len(s.sessions) > 4096 {
 				fail(429)
@@ -95,7 +99,12 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			nonce := token()
 			s.sessions[nonce] = session{"", now.Add(5 * time.Minute)}
 			cookie(w, "state", nonce, 300)
-			http.Redirect(w, r, "https://"+os.Getenv("CD_PANEL")+"/cleverdrop/?state="+nonce, 303)
+			endpoint := "https://" + os.Getenv("CD_PANEL") + "/cleverdrop/?state=" + nonce
+			if mode == "probe" {
+				answer(w, map[string]string{"url": endpoint + "&probe=1"})
+				return
+			}
+			http.Redirect(w, r, endpoint, 303)
 			return
 		case "auth":
 			nonce := value(r, "state")
@@ -304,7 +313,11 @@ func frontend(api http.Handler, host string) http.Handler {
 			http.Error(w, "Host", 403)
 			return
 		}
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		connect := "'self'"
+		if panel := os.Getenv("CD_PANEL"); panel != "" {
+			connect += " https://" + panel
+		}
+		w.Header().Set("Content-Security-Policy", "connect-src "+connect+"; default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 		w.Header().Set("Referrer-Policy", "strict-origin")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		mux.ServeHTTP(w, r)
