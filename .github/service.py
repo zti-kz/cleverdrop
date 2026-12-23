@@ -1,0 +1,50 @@
+"""Run only on the disposable CI runner after runner.sh."""
+from http.client import HTTPConnection
+from http.cookies import SimpleCookie
+import hashlib, hmac, io, json, socket, zipfile
+from pathlib import Path
+
+cookies = {}
+def call(op, data=None, headers=None, code=200):
+    conn = HTTPConnection("drop.test")
+    conn.sock = socket.socket(socket.AF_UNIX)
+    conn.sock.settimeout(20)
+    conn.sock.connect("/run/cleverdrop-web/web.sock")
+    conn.request("GET" if data is None else "POST", "/api/"+op, data, {
+        "X-CleverDrop": "1", "Origin": "https://drop.test",
+        "Cookie": "; ".join(k+"="+v for k,v in cookies.items()), **(headers or {})})
+    res = conn.getresponse()
+    content = res.read()
+    assert res.status == code, (op, res.status, content[:80])
+    for key,value in res.getheaders():
+        if key.lower() == "set-cookie":
+            cookies.update({k:v.value for k,v in SimpleCookie(value).items()})
+    conn.close()
+    return json.loads(content) if res.getheader("Content-Type") == "application/json" else content
+
+call("login", code=303)
+key = Path("/etc/cleverdrop/key").read_bytes().strip()
+sign = hmac.new(key, (cookies["__Host-cdstate"]+".cdstudent").encode(), hashlib.sha256)
+call("auth", b"", {"X-CD-User":"cdstudent","X-CD-Signature":sign.hexdigest()})
+assert call("sites")["Sites"] == ["lesson.test"]
+q = "?site=lesson.test"
+call("bind"+q+"&db=cdstudent_db", b"")
+rev = call("state"+q)["rev"]
+source = zipfile.ZipFile(io.BytesIO(call("export"+q)))
+assert set(source.namelist()) == {"PROJECT.md","database.sql","public_html/index.html"}
+assert b"INSERT INTO" in source.read("database.sql")
+buf = io.BytesIO()
+with zipfile.ZipFile(buf,"w") as z:
+    z.writestr("public_html/index.html", "new")
+    z.writestr("database.sql","CREATE TABLE lesson (id int); INSERT INTO lesson VALUES (2);")
+def publish(params, data):
+    r = call("check"+params, data)
+    call("publish"+params+"&digest="+r["digest"], data)
+publish(q+"&sql=yes&rev="+rev, buf.getvalue())
+index = Path("/home/cdstudent/web/lesson.test/public_html/index.html")
+assert index.read_text() == "new" and index.owner()=="cdstudent"
+state = call("state"+q)
+publish(q+"&sql=yes&rev="+state["rev"]+"&version="+state["history"][0]["ID"], b"")
+assert index.read_text().strip()=="demo"
+assert call("state"+q)["rev"] == rev
+print("Student export, file + SQL publish and rollback verified")
