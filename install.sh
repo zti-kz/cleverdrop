@@ -28,6 +28,7 @@ if [[ -e $cfg/server ]]; then
   echo 'Update mode. Existing web directory will not be cleared.'
   update=1
 fi
+if [[ ${CD_UPDATE_ONLY:-} == 1 && ( -z ${update:-} || -z $owner ) ]]; then fail 'Existing domain and configuration required for update'; fi
 if [[ -e $H/web/cleverdrop/index.php ]];then grep -q 'CleverDrop SSO' "$H/web/cleverdrop/index.php" || fail 'Panel path in use';fi
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -98,5 +99,8 @@ curl --resolve "$host:443:$ip" -fsS "https://$host/" | grep -q 'CleverDrop for H
 if [[ -n $owner && -z ${update:-} ]]; then
   runuser -u "$admin" -- find "$dir/public_html" -xdev -mindepth 1 -delete
 fi
-echo "CleverDrop https://$host"
+printf '%s\n' "$admin" > "$cfg/admin"
+install -m 644 VERSION /opt/cleverdrop/VERSION
+install -m 755 setup.sh /usr/local/bin/cleverdrop
+echo "CleverDrop $(cat VERSION) https://$host"
 

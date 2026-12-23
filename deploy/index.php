@@ -8,22 +8,42 @@ if (isset($_GET["files"])) {
     $expected = $_GET["files"];
     $active = !empty($_SESSION["look"]) ? $_SESSION["look"] : ($_SESSION["user"] ?? "");
     $actor = $_GET["actor"] ?? "";
-    if (isset($_GET["sig"])) {
+    $site = "";
+    if (isset($_GET["checked"])) {
+        $ref = $_GET["checked"];
+        $pending = is_string($ref) ? ($_SESSION["cd_dirs"][$ref] ?? null) : null;
+        if (!$pending || $pending[0] !== $expected || $pending[2] < time()) {
+            http_response_code(403);
+            exit;
+        }
+        unset($_SESSION["cd_dirs"][$ref]);
+        $site = $pending[1];
+    } elseif (isset($_GET["sig"])) {
+        $site = $_GET["site"] ?? "";
         $expires = (int) ($_GET["expires"] ?? 0);
         $id = $_GET["id"] ?? "";
         $sig = $_GET["sig"];
         $now = time();
-        if (is_string($actor) && is_string($expected) && is_string($id) && is_string($sig)
+        $valid = is_string($site) && preg_match('/^[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]$/D', $site)
+            && is_string($actor) && is_string($expected) && is_string($id) && is_string($sig)
             && preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$/D', $expected)
             && preg_match('/^[0-9a-f]{64}$/D', $id)
             && $expires >= $now && $expires <= $now + 30
-            && hash_equals(hash_hmac("sha256", "files:$actor:$expected:$expires:$id", '@KEY@'), $sig)
+            && hash_equals(hash_hmac("sha256", "files:$actor:$expected:$expires:$id:$site", '@KEY@'), $sig)
             && !isset($_SESSION["cd_used"][$id]) && !empty($_SESSION["VERSION"])
             && !empty($_SESSION["token"]) && ($_SESSION["FILE_MANAGER"] ?? "") === "true"
-            && ($_SESSION["userContext"] ?? "") === "admin" && ($_SESSION["user"] ?? "") === $actor
-            && $active !== $expected && ($expected !== ($_SESSION["ROOT_USER"] ?? "") || $expected === $actor)) {
-            $_SESSION["cd_used"] = array_filter($_SESSION["cd_used"] ?? [], fn($v) => $v >= $now);
-            $_SESSION["cd_used"][$id] = $expires;
+            && ($active === $expected || (($_SESSION["userContext"] ?? "") === "admin"
+                && ($_SESSION["user"] ?? "") === $actor
+                && ($expected !== ($_SESSION["ROOT_USER"] ?? "") || $expected === $actor)));
+        if (!$valid) {
+            http_response_code(403);
+            exit;
+        }
+        $_SESSION["cd_used"] = array_filter($_SESSION["cd_used"] ?? [], fn($v) => $v >= $now);
+        $_SESSION["cd_used"][$id] = $expires;
+        if ($active !== $expected) {
+            $_SESSION["cd_dirs"] = array_filter($_SESSION["cd_dirs"] ?? [], fn($v) => $v[2] >= $now);
+            $_SESSION["cd_dirs"][$id] = [$expected, $site, $expires];
             $params = ["token" => $_SESSION["token"]];
             $route = "/logout/";
             if ($expected !== $actor) {
@@ -40,7 +60,7 @@ if (isset($_GET["files"])) {
             <script nonce="<?= $nonce ?>">
             history.replaceState(null,'','/cleverdrop/?files=<?= $expected ?>')
             fetch(<?= json_encode($route . "?" . http_build_query($params)) ?>,{redirect:'manual',cache:'no-store'})
-              .then(()=>location.replace('/cleverdrop/?files=<?= $expected ?>&checked=1'))
+              .then(()=>location.replace('/cleverdrop/?files=<?= $expected ?>&checked=<?= $id ?>'))
               .catch(()=>document.querySelector('p').textContent='Не удалось переключить пользователя в HestiaCP.')
             </script></html>
             <?php
@@ -59,7 +79,32 @@ if (isset($_GET["files"])) {
         exit("FileGator недоступен. Проверьте учётную запись и доступ к файлам в HestiaCP.");
     }
     session_write_close();
-    header("Location: /fm/", true, 303);
+    if ($site === "") {
+        header("Location: /fm/", true, 303);
+        exit;
+    }
+    $nonce = bin2hex(random_bytes(16));
+    header("Content-Security-Policy: default-src 'none'; connect-src 'self'; frame-ancestors 'none'; script-src 'nonce-$nonce'; base-uri 'none'");
+    ?>
+    <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="color-scheme" content="dark">
+    <title>FileGator · HestiaCP</title><p>Открываем <?= $site ?>/public_html…</p>
+    <script nonce="<?= $nonce ?>">
+    history.replaceState(null,'','/cleverdrop/?files=<?= $expected ?>')
+    async function openSite(){
+        const folder='/web/<?= $site ?>/public_html'
+        const user=await fetch('/fm/?r=/getuser',{cache:'no-store',redirect:'error'})
+        const token=user.headers.get('x-csrf-token')
+        if(!user.ok||!token||(await user.json()).data.username!=='<?= $expected ?>')throw Error()
+        const dir=await fetch('/fm/?r=/changedir',{
+            method:'POST',redirect:'error',headers:{'Content-Type':'application/json','x-csrf-token':token},
+            body:JSON.stringify({to:folder})
+        })
+        if(!dir.ok||(await dir.json()).data.location.replace(/\/$/,'')!==folder)throw Error()
+        location.replace('/fm/')
+    }
+    openSite().catch(()=>document.querySelector('p').textContent='Не удалось открыть public_html. Проверьте доступ к сайту и сеанс HestiaCP.')
+    </script></html>
+    <?php
     exit;
 }
 $state = $_GET["state"] ?? "";

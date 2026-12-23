@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 22
       - run: node --check web/app.js && node .github/notice.cjs
-      - run: bash -n install.sh && php -l deploy/index.php && php -l deploy/modal.php && python3 .github/modal.py
+      - run: bash -n setup.sh && bash .github/cli.sh && bash -n install.sh && php -l deploy/index.php && php -l deploy/modal.php && python3 .github/modal.py
       - name: Verify MariaDB export and staged import on disposable runner
         run: |
           sudo systemctl stop mysql || true

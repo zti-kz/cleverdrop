@@ -1,5 +1,11 @@
 const $=s=>document.querySelector(s)
 const strings={
+guideRelease:['Три шага публикации, переход в public_html и короткие команды обновления.','Жариялаудың үш қадамы, public_html және қысқа жаңарту командалары.','Three publishing steps, direct access to public_html and shorter update commands.'],
+ai:['Обработайте с ИИ','ЖИ көмегімен өңдеңіз','Edit with AI'],
+instructions:['Прикрепите ZIP к чату с ИИ, опишите изменения и скачайте готовый ZIP.','ZIP файлын ЖИ чатына тіркеңіз, өзгерістерді сипаттап, дайын ZIP файлын жүктеп алыңыз.','Attach the ZIP to your AI chat, describe your changes and download the updated ZIP.'],
+copyPrompt:['Скопировать запрос для ИИ','ЖИ сұрауын көшіру','Copy AI prompt'],
+copied:['Запрос скопирован. Вставьте его в чат и добавьте описание изменений.','Сұрау көшірілді. Чатқа қойып, өзгерістерді сипаттаңыз.','Prompt copied. Paste it into the chat and describe your changes.'],
+prompt:['Изучи PROJECT.md в архиве. Измени только нужные файлы в public_html. Сохрани структуру ZIP и оставь database.sql без изменений, если он есть. Верни готовый ZIP и кратко перечисли изменения. Моя задача: ','Архивтегі PROJECT.md файлын оқы. public_html ішіндегі қажетті файлдарды ғана өзгерт. ZIP құрылымын сақта. database.sql болса, оны өзгертпе. Дайын ZIP пен өзгерістер тізімін қайтар. Тапсырмам: ','Read PROJECT.md in the ZIP. Edit only the necessary files in public_html. Preserve the archive structure and leave database.sql unchanged if present. Return the updated ZIP and summarize the changes. My task: '],
 updates:['Релизы CleverDrop','CleverDrop шығарылымдары','CleverDrop releases'],
 installed:['Установленная версия','Орнатылған нұсқа','Installed version'],
 latest:['Добавили FileGator и индикатор подготовки ZIP. Уведомления больше не сдвигают карточки.','FileGator және ZIP дайындау индикаторы қосылды. Хабарландырулар енді карталарды жылжытпайды.','Added FileGator access and ZIP progress. Notifications no longer move the cards.'],
@@ -20,8 +26,8 @@ hint:['Войдите с учётной записью панели управл
 pick:['Выберите пользователя, чтобы открыть его сайты.','Сайттарды көру үшін пайдаланушыны таңдаңыз.','Choose an account to view its sites.'],
 projects:['Мои сайты','Менің сайттарым','My sites'],
 account:['Пользователь','Пайдаланушы','Account'],
-download:['Скачать проект','Жобаны жүктеп алу','Download project'],
-upload:['Обновить сайт','Сайтты жаңарту','Update website'],
+download:['Скачайте архив','Жобаны жүктеп алу','Download the ZIP'],
+upload:['Загрузите на сервер','Сайтты жаңарту','Upload to server'],
 files:['Файлы сайта','Сайт файлдары','Website files'],
 cancel:['Отмена','Бас тарту','Cancel'],
 export:['Скачать ZIP','ZIP жүктеп алу','Download ZIP'],
@@ -164,14 +170,14 @@ async function sites(){
  document.body.classList.remove('signed-out');$('#welcome').hidden=true;$('#dashboard').hidden=false
  $('#logout').hidden=c.Demo
  const files=$('#files')
- files.hidden=c.Demo
+ files.hidden=c.Demo||!c.Sites.length
  files.title=(c.SwitchFiles?t('switchPanel'):t('manager'))+' · '+c.User
  files.onclick=()=>run(async()=>{
    const tab=window.open('about:blank','_blank')
    if(!tab)throw Error('popup')
    tab.opener=null
    try{
-     const link=await api('files',{owner:c.User,site:''},'')
+     const link=await api('files',{owner:c.User},'')
      tab.location.replace(link)
      if(c.SwitchFiles)message(t('switchPanel')+' · '+c.User)
    }catch(e){tab.close();throw e}
@@ -231,6 +237,18 @@ $('#site').onchange=()=>run(load)
 $('#db').onchange=()=>run(async()=>{
  reset();current=null
  await api('bind',{db:$('#db').value},'');await load()
+})
+$('#copyPrompt').onclick=()=>run(async()=>{
+ const text=t('prompt'),field=$('#manualPrompt')
+ try{
+   await navigator.clipboard.writeText(text)
+   field.hidden=true
+   message(t('copied'))
+ }catch{
+   field.value=text
+   field.hidden=false
+   setTimeout(()=>field.select(),0)
+ }
 })
 $('#export').onclick=()=>run(async()=>{
  const blob=await archive()

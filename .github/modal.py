@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as folder:
  p=pathlib.Path(folder)
  (p/'inc').mkdir();(p/'cleverdrop').mkdir()
  (p/'inc/main.php').write_text('<?php session_start(); $read_only=false;')
- (p/'login.php').write_text('''<?php session_start();$_SESSION["user"]="admin";$_SESSION["VERSION"]="1";$_SESSION["FILE_MANAGER"]="true";$_SESSION["token"]="fixture-token";$_SESSION["userContext"]="admin";if(isset($_GET["switch"]))$_SESSION["look"]="student";session_regenerate_id(true);header("Location: ".$_SESSION["request_uri"]);''')
+ (p/'login.php').write_text('''<?php session_start();$_SESSION["user"]="admin";$_SESSION["VERSION"]="1";$_SESSION["FILE_MANAGER"]="true";$_SESSION["token"]="fixture-token";$_SESSION["userContext"]="admin";unset($_SESSION["look"]);if(isset($_GET["switch"]))$_SESSION["look"]="student";session_regenerate_id(true);header("Location: ".$_SESSION["request_uri"]);''')
  (p/'cleverdrop/index.php').write_text(pathlib.Path('deploy/index.php').read_text().replace('@HOST@','example.test').replace('@KEY@','fixture'))
  (p/'cleverdrop/modal.php').write_text(pathlib.Path("deploy/modal.php").read_text().replace("@HOST@","example.test"))
  with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
@@ -39,16 +39,23 @@ with tempfile.TemporaryDirectory() as folder:
    target='admin' if who=='student' else 'student'
    def ticket(until):
     job='b'*64
-    sig=hmac.digest(b'fixture',f'files:admin:{target}:{until}:{job}'.encode(),'sha256').hex()
-    return f'{base}/cleverdrop/?files={target}&actor=admin&expires={until}&id={job}&sig={sig}'
+    sig=hmac.digest(b'fixture',f'files:admin:{target}:{until}:{job}:lesson.test'.encode(),'sha256').hex()
+    return f'{base}/cleverdrop/?files={target}&actor=admin&expires={until}&id={job}&site=lesson.test&sig={sig}'
    link=ticket(int(time.time())+25)
    assert c.get(ticket(int(time.time())-1)).status==403
    assert c.get(link+'1').status==403
    assert c.get(link.replace('files='+target,'files=another')).status==403
+   assert c.get(link.replace('lesson.test','different.test')).status==403
+   assert c.get(link.replace('lesson.test','../other')).status==403
    page=c.get(link)
    assert page.status==200 and (b'loginas=student' if target=='student' else b'logout') in page.body
    assert c.get(link).status==403
    assert c.get(base+'/cleverdrop/?files='+target+'&checked=1').status==403
+   c.get(base+'/login.php'+('?switch=1' if target=='student' else ''))
+   finish=base+'/cleverdrop/?files='+target+'&checked='+'b'*64
+   opened=c.get(finish)
+   assert opened.status==200 and b'/web/lesson.test/public_html' in opened.body and b'/changedir' in opened.body
+   assert c.get(finish).status==403
    print('SSO fixture OK',who)
  finally:proc.terminate();proc.wait()
 

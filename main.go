@@ -180,18 +180,6 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if mode == "files" {
-		if !post || s.demo || os.Getenv("CD_PANEL") == "" || len(s.key) == 0 {
-			fail(403)
-			return
-		}
-		expires := time.Now().Unix() + 30
-		id := token()
-		mac := hmac.New(sha256.New, s.key)
-		fmt.Fprintf(mac, "files:%s:%s:%d:%s", actor, user, expires, id)
-		answer(w, fmt.Sprintf("https://%s/cleverdrop/?files=%s&actor=%s&expires=%d&id=%s&sig=%x", os.Getenv("CD_PANEL"), user, actor, expires, id, mac.Sum(nil)))
-		return
-	}
 	lane.Lock()
 	defer lane.Unlock()
 	c, e := inventory(user, s.demo)
@@ -208,6 +196,18 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	name := q.Get("site")
 	if !slices.Contains(c.Sites, name) {
 		fail(403)
+		return
+	}
+	if mode == "files" {
+		if !post || s.demo || os.Getenv("CD_PANEL") == "" || len(s.key) == 0 {
+			fail(403)
+			return
+		}
+		expires := time.Now().Unix() + 30
+		id := token()
+		mac := hmac.New(sha256.New, s.key)
+		fmt.Fprintf(mac, "files:%s:%s:%d:%s:%s", actor, user, expires, id, name)
+		answer(w, fmt.Sprintf("https://%s/cleverdrop/?files=%s&actor=%s&expires=%d&id=%s&site=%s&sig=%x", os.Getenv("CD_PANEL"), user, actor, expires, id, name, mac.Sum(nil)))
 		return
 	}
 	p := project{user, name, "", s.demo}

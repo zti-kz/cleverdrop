@@ -40,11 +40,17 @@ select{background:#212121;box-shadow:inset 0 1px 3px #0003;border-color:#505050;
 button:hover,.primary:hover,#changes summary:hover,select:hover{border-color:#0098ff;color:white}
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid #0098ff;outline-offset:2px}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
 .actions section,#review{display:flex;flex-direction:column;align-items:flex-start;background:#303030;border:1px solid #454545;border-radius:4px;overflow:hidden}
 .actions h2,#review h2{font-size:15px;background:#414141;padding:11px 16px;width:100%;display:flex;align-items:center;gap:9px}
 svg{width:19px;height:19px;fill:none;stroke:var(--blue);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-#drop svg{stroke:var(--green)}
+.actions section{--step:var(--blue)}
+#ai{--step:#c7a5ff}
+#drop{--step:var(--green)}
+.actions h2 b{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;color:#202020;background:var(--step);font-size:13px}
+.actions h2 svg{stroke:var(--step);margin-left:auto;order:1;flex:none}
+#manualPrompt{margin:0 17px 18px;width:calc(100% - 34px);height:120px;background:#222;color:white}
+@media(max-width:900px){.actions{grid-template-columns:1fr}}
 .actions p{padding:18px 17px;flex:1;overflow-wrap:anywhere}
 .actions button{margin:0 17px 18px}
 #export:before,#choose:before,#login:before{font-size:16px;font-weight:700;line-height:1;display:inline-block;margin-right:8px}
