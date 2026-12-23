@@ -25,6 +25,8 @@ with tempfile.TemporaryDirectory() as folder:
    assert c.get(base+path+"&probe=1",origin="https://example.test").status==401
    modal=c.get(base+path+"&modal=1")
    assert modal.status==200 and b'<dialog ' in modal.body and b'src="/login/"' in modal.body
+   assert b'<header' not in modal.body and b'height:100dvh' in modal.body
+   assert b'max-width:none' in modal.body and b'max-height:none' in modal.body
    assert "frame-ancestors 'none'" in modal.headers['Content-Security-Policy']
    assert c.get(base+'/login.php'+('?switch=1' if who=='student' else ''),allow_redirects=False).headers['Location']==path+"&finish=1"
    assert b'cleverdrop-ready' in c.get(base+path+'&finish=1').body

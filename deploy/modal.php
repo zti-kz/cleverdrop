@@ -13,15 +13,15 @@ header("Referrer-Policy: origin");
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CleverDrop · HestiaCP</title>
 <style nonce="<?= $nonce ?>">
-:root{color-scheme:dark}body{margin:0;background:#282828;color:#eee;font:14px system-ui}
-dialog{padding:0;width:min(660px,96vw);max-width:96vw;border:1px solid #494949;border-radius:6px;background:#282828;box-shadow:0 12px 48px #0006;overflow:hidden}
-dialog::backdrop{background:radial-gradient(circle,#4d4d4d,#1f1f1f)}
-header{display:flex;align-items:center;justify-content:space-between;padding:0 16px;height:42px;background:#414141}
-a{color:inherit;font-size:23px;text-decoration:none}
-iframe{width:100%;height:min(530px,calc(100dvh - 100px));border:0;display:block}
+:root{color-scheme:dark;background:#282828}
+body{margin:0;overflow:hidden}
+/* Give Hestia the real viewport so its own responsive login card is the only panel. */
+dialog{position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;
+       width:100%;height:100%;height:100dvh;background:#282828;overflow:hidden}
+dialog::backdrop{background:#282828}
+iframe{display:block;border:0;width:100%;height:100%}
 </style></head><body>
 <dialog aria-label="CleverDrop · HestiaCP">
-<header><b>CleverDrop · HestiaCP</b><a href="https://@HOST@/" aria-label="Close">×</a></header>
 <iframe title="HestiaCP" src="/login/"></iframe>
 </dialog>
 <script nonce="<?= $nonce ?>">
