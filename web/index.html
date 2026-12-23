@@ -1,18 +1,18 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css?v=6"></head>
-<body class="dark"><header><nav>
-<img src="/logo.svg" width="39" alt=""><div class="brand">CleverDrop<small>for HestiaCP</small></div>
+<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css?v=7"></head>
+<body><header><nav>
+<div class="brand"><img src="/logo.svg" width="28" alt="">CleverDrop</div><span id="user"></span>
 <div class="tools"><select id="lang" aria-label="Language"><option>RU</option><option>KK</option><option>EN</option></select>
-<button id="theme" aria-label="Theme">◐</button><button hidden id="logout" data-i="logout"></button></div>
+<button hidden id="logout" data-i="logout"></button></div>
 </nav></header>
 <main>
 <div id="welcome" hidden>
-<img src="logo.svg" width="100" alt=""><div><h1>CleverDrop <small>for HestiaCP</small></h1>
+<div class="identity"><img src="/logo.svg" width="82" alt=""><strong>CleverDrop</strong></div><div><h1>CleverDrop for HestiaCP</h1>
 <p data-i="hint"></p><a class="primary" href="/api/login" id="login" data-i="login"></a></div></div>
 <div id="dashboard" hidden>
 <h1 data-i="projects"></h1>
-<p id="user"></p>
+
 <section id="selectors">
 <label id="account" hidden><span data-i="account"></span><select id="owner"></select></label>
 <label id="siteBox"><span data-i="site"></span><select id="site"></select></label>
@@ -23,14 +23,12 @@
 <div hidden id="project">
 <div class="actions">
 <section>
-<svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></svg>
-<h2 data-i="download"></h2>
+<h2><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></svg><span data-i="download"></span></h2>
 <p id="info"></p>
 <button class="primary" id="export" data-i="export"></button>
 </section>
 <section id="drop">
-<svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></svg>
-<h2 data-i="upload"></h2>
+<h2><svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></svg><span data-i="upload"></span></h2>
 <p data-i="drop"></p>
 <button id="choose" data-i="zip"></button><input id="file" type="file" accept=".zip,application/zip" hidden>
 </section></div>
@@ -45,4 +43,4 @@
 </details>
 </div></main>
 <footer><a href="https://hoster.zti.kz/" target="_blank" rel="noopener noreferrer">Institute of Intellectual Technologies</a></footer>
-<script src="/app.js?v=6"></script></body></html>
+<script src="/app.js?v=7"></script></body></html>

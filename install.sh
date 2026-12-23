@@ -69,6 +69,8 @@ from pathlib import Path
 import sys
 print(Path("deploy/index.php").read_text().replace("@HOST@",sys.argv[1]).replace("@KEY@",Path("/etc/cleverdrop/key").read_text().strip()))
 PYTHON
+sed "s/@HOST@/$host/g" deploy/modal.php > "$tmp/modal.php"
+install -m 640 -o root -g hestiaweb "$tmp/modal.php" "$H/web/cleverdrop/modal.php"
 install -m 640 -o root -g hestiaweb "$tmp/index.php" "$H/web/cleverdrop/index.php"
 install -m 755 "$tmp/cleverdrop" /opt/cleverdrop/cleverdrop
 install -m 644 deploy/cleverdrop.*tpl "$H/data/templates/web/nginx/"

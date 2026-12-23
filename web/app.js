@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s)
 const strings={
 title:['Создавай с ИИ. Публикуй в один клик.','ЖИ көмегімен жаса. Бір шерту арқылы жарияла.','Create with AI. Publish in one click.'],
 login:['Войти через HestiaCP','HestiaCP арқылы кіру','Sign in with HestiaCP'],
-hint:['Используйте учётную запись HestiaCP. Если нужен пароль, панель откроется в отдельном окне.','HestiaCP тіркелгісін пайдаланыңыз. Құпиясөз қажет болса, панель бөлек терезеде ашылады.','Use your HestiaCP account. If a password is needed, the panel opens in a separate window.'],
+hint:['Войдите с учётной записью панели управления.','Басқару тақтасындағы тіркелгіңізбен кіріңіз.','Sign in with your control panel account.'],
 pick:['Выберите пользователя, чтобы открыть его сайты.','Сайттарды көру үшін пайдаланушыны таңдаңыз.','Choose an account to view its sites.'],
 projects:['Мои сайты','Менің сайттарым','My sites'],
 account:['Пользователь','Пайдаланушы','Account'],
@@ -39,8 +39,6 @@ const t=k=>(strings[k]||strings.error)[$('#lang').selectedIndex]
 document.documentElement.lang=$('#lang').value.toLowerCase()
 document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
 $('#lang').onchange=()=>{localStorage.lang=$('#lang').value;location.reload()}
-document.body.classList.toggle('dark',localStorage.theme!=='light')
-$('#theme').onclick=()=>localStorage.theme=document.body.classList.toggle('dark')?'dark':'light'
 let current,pending,digest,locked=false
 const message=(s,error=false)=>{
  $('#message').textContent=s
@@ -172,17 +170,6 @@ async function silentLogin(){
  const {user,signature}=await response.json()
  await authenticate(user,signature)
 }
-let panelWindow
-$('#login').onclick=e=>{
- if(e.ctrlKey||e.metaKey||e.shiftKey)return
- panelWindow=window.open('/api/login','cleverdropLogin','popup,width=720,height=700')
- if(panelWindow){e.preventDefault();panelWindow.focus()}
-}
-window.addEventListener('message',e=>{
- if(!panelWindow||e.origin!==location.origin||e.source!==panelWindow||e.data!=='cleverdrop-login')return
- sessionStorage.removeItem('signedOut')
- location.reload()
-})
 $('#logout').onclick=()=>run(async()=>{
  await api('logout',{},'')
  sessionStorage.signedOut='yes'
@@ -193,10 +180,6 @@ run(async()=>{
  if(hash){
    const [user,signature]=hash.split('.')
    await authenticate(user,signature)
-   if(window.opener&&!window.opener.closed){
-     window.opener.postMessage('cleverdrop-login',location.origin)
-     window.close()
-   }
  }
  try{await sites()}catch(err){
    if(err.message!=='401'||sessionStorage.signedOut||hash)throw err

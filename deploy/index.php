@@ -24,6 +24,12 @@ if (empty($_SESSION["user"]) || empty($_SESSION["VERSION"])) {
         http_response_code(401);
         exit;
     }
+    if (($_GET["modal"] ?? "") === "1") {
+        $_SESSION["request_uri"] = "/cleverdrop/?state=" . $state . "&finish=1";
+        session_write_close();
+        require __DIR__ . "/modal.php";
+        exit;
+    }
     $_SESSION["request_uri"] = "/cleverdrop/?state=" . $state;
     session_write_close();
     header("Location: /login/", true, 303);
@@ -42,6 +48,18 @@ if (!empty($_SESSION["look"])) {
 }
 if ($read_only || !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$/D', $login)) {
     http_response_code(403);
+    exit;
+}
+if (!$probe && ($_GET["finish"] ?? "") === "1") {
+    $nonce = bin2hex(random_bytes(16));
+    header("Content-Security-Policy: default-src 'none'; frame-ancestors 'self'; script-src 'nonce-$nonce'");
+    header("Referrer-Policy: origin");
+    ?>
+    <script nonce="<?= $nonce ?>">
+    if (parent === window) location.replace('/cleverdrop/?state=<?= $state ?>')
+    else parent.postMessage('cleverdrop-ready', location.origin)
+    </script>
+    <?php
     exit;
 }
 $signature = hash_hmac('sha256', $state . "." . $login, '@KEY@');

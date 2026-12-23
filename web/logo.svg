@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><path fill="#074590" d="M50 3 Q90 44 90 65 A40 40 0 1 1 10 65 Q10 44 50 3"/><g fill="white"><path id="leaf" d="M50 64 C45 56 30 47 39 39 Q44 34 50 40 Q56 34 61 39 C70 47 55 56 50 64"/><use href="#leaf" transform="rotate(90 50 64)"/><use href="#leaf" transform="rotate(180 50 64)"/><use href="#leaf" transform="rotate(270 50 64)"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="CleverDrop">
+ <defs>
+  <linearGradient id="tile" x2="0" y2="1"><stop stop-color="#fafcff"/><stop offset="1" stop-color="#d8e2f1"/></linearGradient>
+  <linearGradient id="water" x1=".15" x2=".66" y2="1"><stop stop-color="#1bdaef"/><stop offset=".54" stop-color="#159cff"/><stop offset="1" stop-color="#4858e7"/></linearGradient>
+ </defs>
+ <rect x="1" y="1" width="98" height="98" rx="23" fill="url(#tile)"/>
+ <path d="M71 31A29 29 0 1 0 70 71" fill="none" stroke="url(#water)" stroke-width="8" stroke-linecap="round"/>
+ <path d="M56 31C53 39 40 50 40 59a16 16 0 0 0 32 0c0-9-13-20-16-28Z" fill="url(#water)"/>
+ <path d="M56 64V48m-6 6 6-6 6 6" fill="none" stroke="#fff" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

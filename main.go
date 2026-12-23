@@ -104,7 +104,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 				answer(w, map[string]string{"url": endpoint + "&probe=1"})
 				return
 			}
-			http.Redirect(w, r, endpoint, 303)
+			http.Redirect(w, r, endpoint+"&modal=1", 303)
 			return
 		case "auth":
 			nonce := value(r, "state")

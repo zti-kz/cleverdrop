@@ -1,0 +1,36 @@
+import subprocess,tempfile,pathlib,shutil,http.client,time,socket
+class Session:
+ cookie=''
+ def get(self,url,origin="",**kw):
+  c=http.client.HTTPConnection('127.0.0.1',port)
+  c.request("GET",url.split(str(port),1)[1],headers={"Cookie":self.cookie,"Origin":origin})
+  r=c.getresponse()
+  if r.headers.get('Set-Cookie'): self.cookie=r.headers['Set-Cookie'].split(';')[0]
+  r.body=r.read()
+  return r
+with tempfile.TemporaryDirectory() as folder:
+ p=pathlib.Path(folder)
+ (p/'inc').mkdir();(p/'cleverdrop').mkdir()
+ (p/'inc/main.php').write_text('<?php session_start(); $read_only=false;')
+ (p/'login.php').write_text('''<?php session_start();$_SESSION["user"]="admin";$_SESSION["VERSION"]="1";$_SESSION["userContext"]="admin";if(isset($_GET["switch"]))$_SESSION["look"]="student";session_regenerate_id(true);header("Location: ".$_SESSION["request_uri"]);''')
+ (p/'cleverdrop/index.php').write_text(pathlib.Path('deploy/index.php').read_text().replace('@HOST@','example.test').replace('@KEY@','fixture'))
+ (p/'cleverdrop/modal.php').write_text(pathlib.Path("deploy/modal.php").read_text().replace("@HOST@","example.test"))
+ with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+ proc=subprocess.Popen(['php','-d','session.save_path='+str(p.resolve()),'-S',f'127.0.0.1:{port}','-t',folder],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ try:
+  time.sleep(.5)
+  for who in ['admin','student']:
+   c=Session();base=f'http://127.0.0.1:{port}';path='/cleverdrop/?state='+'a'*64
+   assert c.get(base+path+"&probe=1",origin="https://other.test").status==403
+   assert c.get(base+path+"&probe=1",origin="https://example.test").status==401
+   modal=c.get(base+path+"&modal=1")
+   assert modal.status==200 and b'<dialog ' in modal.body and b'src="/login/"' in modal.body
+   assert "frame-ancestors 'none'" in modal.headers['Content-Security-Policy']
+   assert c.get(base+'/login.php'+('?switch=1' if who=='student' else ''),allow_redirects=False).headers['Location']==path+"&finish=1"
+   assert b'cleverdrop-ready' in c.get(base+path+'&finish=1').body
+   assert c.get(base+path,allow_redirects=False).headers['Location'].startswith('https://example.test/#'+who+'.')
+   probe=c.get(base+path+"&probe=1",origin="https://example.test")
+   assert probe.status==200 and probe.headers["Access-Control-Allow-Origin"]=="https://example.test"
+   print('SSO fixture OK',who)
+ finally:proc.terminate();proc.wait()
+
