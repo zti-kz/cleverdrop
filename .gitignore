@@ -1,0 +1,7 @@
+/cleverdrop
+*.exe
+*.zip
+*.sql
+.env*
+/backups/
+/uploads/
