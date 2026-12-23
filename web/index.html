@@ -1,24 +1,45 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CleverDrop for HestiaCP</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css">
-<header><img src="logo.svg" width="45" alt=""><div><strong>CleverDrop</strong><small>for HestiaCP</small></div>
-<aside><select id="lang" aria-label="Language"><option>RU</option><option>KK</option><option>EN</option></select>
-<button id="theme" aria-label="Theme">◐</button><button hidden id="logout" data-i="logout"></button></aside></header>
-<main><h1 data-i="title"></h1><p id="user"></p>
-<a hidden href="/api/login" id="login" data-i="login"></a><p id="hint" hidden data-i="hint"></p>
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css?v=4"></head>
+<body><header><nav>
+<img src="/logo.svg" width="39" alt=""><div class="brand">CleverDrop<small>for HestiaCP</small></div>
+<div class="tools"><select id="lang" aria-label="Language"><option>RU</option><option>KK</option><option>EN</option></select>
+<button id="theme" aria-label="Theme">◐</button><button hidden id="logout" data-i="logout"></button></div>
+</nav></header>
+<main>
+<div id="welcome" hidden>
+<img src="logo.svg" width="80" alt=""><h1 data-i="title"></h1>
+<p data-i="hint"></p><a class="primary" href="/api/login" id="login" data-i="login"></a></div>
+<div id="dashboard" hidden>
+<h1 data-i="projects"></h1>
+<p id="user"></p>
+<section id="selectors">
+<label id="account" hidden><span data-i="account"></span><select id="owner"></select></label>
+<label id="siteBox"><span data-i="site"></span><select id="site"></select></label>
+<label id="dbBox"><span data-i="db"></span><select id="db"></select></label>
+</section>
+</div>
 <div role="status" id="message"></div>
-<section hidden id="project">
-<label><span data-i="site"></span> <select id="site"></select></label>
-<label><span data-i="db"></span> <select id="db"></select></label>
-<small id="info"></small>
-<a id="export" data-i="export"></a>
-<p data-i="warn"></p>
-<div id="drop"><b>↑</b><span data-i="drop"></span>
-<br><button id="choose" data-i="zip"></button><button id="folder" data-i="folder"></button>
-<input id="file" type="file" accept=".zip" hidden><input id="dir" type="file" webkitdirectory hidden><small>index.html / index.php · 64 MiB</small></div>
-<div id="review" hidden><strong data-i="review"></strong><pre></pre>
+<div hidden id="project">
+<div class="actions">
+<section>
+<svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></svg>
+<h2 data-i="download"></h2>
+<p id="info"></p>
+<button class="primary" id="export" data-i="export"></button>
+</section>
+<section id="drop">
+<svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></svg>
+<h2 data-i="upload"></h2>
+<p data-i="drop"></p>
+<button id="choose" data-i="zip"></button><input id="file" type="file" accept=".zip,application/zip" hidden>
+</section></div>
+<p id="warn" data-i="warn"></p>
+<section id="review" hidden>
+<h2 data-i="review"></h2><p id="filename"></p><pre></pre>
 <label id="sqlLabel"><input type="checkbox" id="sql"><span data-i="sql"></span></label>
-<button id="publish" data-i="publish"></button></div>
-<h3 data-i="history"></h3><div id="versions"></div>
-</section></main>
+<div><button id="cancel" data-i="cancel"></button> <button class="primary" id="publish" data-i="publish"></button></div></section>
+<section id="history"><h2 data-i="history"></h2><div id="versions"></div></section>
+</div></main>
 <footer>Almas Oskenbay · <a href="https://hoster.zti.kz/" target="_blank" rel="noopener noreferrer">Institute of Intellectual Technologies</a></footer>
-<script src="folder.js"></script><script src="app.js"></script></html>
+<script src="/app.js?v=4"></script></body></html>
