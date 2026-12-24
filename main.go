@@ -211,6 +211,15 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := project{user, name, "", s.demo}
+	if mode == "logs" && !post && !s.demo {
+		lines, err := errorTail(p)
+		if err != nil {
+			fail(503)
+			return
+		}
+		answer(w, map[string]string{"lines": lines})
+		return
+	}
 	db, e := p.binding()
 	if e != nil {
 		fail(500)
@@ -239,7 +248,18 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if mode == "metadata" {
-		answer(w, map[string]string{"db": db})
+		meta := map[string]string{"db": db}
+		if !s.demo {
+			row, err := webRecord(p)
+			if err != nil {
+				fail(503)
+				return
+			}
+			meta["ssl"] = row.SSL
+			meta["backend"] = row.Backend
+			meta["panel"] = panelDB()
+		}
+		answer(w, meta)
 		return
 	}
 	if !s.demo {
@@ -270,7 +290,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if mode == "state" {
-		answer(w, map[string]any{"rev": rev, "db": db, "history": hist, "files": len(old)})
+		answer(w, map[string]any{"rev": rev, "db": db, "history": hist, "files": len(old), "overview": overview(old)})
 		return
 	}
 	if !post || q.Get("rev") != rev {

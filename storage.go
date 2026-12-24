@@ -22,6 +22,7 @@ var database = regexp.MustCompile("^[a-zA-Z0-9_]{1,64}$")
 
 type record struct {
 	Suspended, Type, Host, Role string
+	Backend, SSL, IP            string
 	Root                        string `json:"DOCUMENT_ROOT"`
 }
 type catalog struct {

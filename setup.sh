@@ -3,10 +3,39 @@ set -Eeuo pipefail
 fail(){ echo "$*" >&2; exit 1; }
 cfg=/etc/cleverdrop
 case ${1:-install} in
+  status) systemctl --no-pager status cleverdrop cleverdrop-agent; exit ;;
+  logs) journalctl --no-pager -u cleverdrop -u cleverdrop-agent -n 80; exit ;;
+  doctor)
+    [[ $EUID == 0 ]] || fail 'Run as root'
+    failures=0
+    check() {
+      local label=$1
+      shift
+      if "$@" >/dev/null 2>&1; then echo "OK    $label"; else echo "FAIL  $label"; failures=$((failures+1)); fi
+    }
+    check 'HestiaCP configuration' test -s /etc/hestiacp/hestia.conf
+    check 'CleverDrop configuration' test -s "$cfg/server"
+    check 'SSO key' test -s "$cfg/key"
+    check 'HestiaCP bridge' test -s /usr/local/hestia/web/cleverdrop/index.php
+    check 'CLI' test -x /usr/local/bin/cleverdrop
+    check 'Web service' systemctl is-active --quiet cleverdrop
+    check 'Agent service' systemctl is-active --quiet cleverdrop-agent
+    check 'Agent socket' test -S /run/cleverdrop/agent.sock
+    check 'Nginx configuration' nginx -t
+    check 'MariaDB socket' mariadb --no-defaults -uroot --socket=/run/mysqld/mysqld.sock -e 'SELECT 1'
+    host=$(sed -n 's/^CD_HOST=//p' "$cfg/server" 2>/dev/null || true)
+    if [[ $host =~ ^[a-z0-9][a-z0-9.-]+\.[a-z0-9-]+$ ]]; then
+      check 'Local web socket' curl -fsS --max-time 5 --unix-socket /run/cleverdrop-web/web.sock "http://$host/"
+      check 'HTTPS' curl -fsS --max-time 8 "https://$host/"
+    else
+      echo 'FAIL  Installed domain'; failures=$((failures+1))
+    fi
+    echo "Failed checks: $failures"
+    exit "$((failures>0))" ;;
   version) cat /opt/cleverdrop/VERSION; exit ;;
   update) [[ -s $cfg/server ]] || fail 'CleverDrop configuration not found';;
   install) ;;
-  *) fail 'Usage: cleverdrop [install|update|version]' ;;
+  *) fail 'Usage: cleverdrop [install|update|version|doctor|status|logs]' ;;
 esac
 [[ $EUID == 0 && -s /etc/hestiacp/hestia.conf ]] || fail 'Run as root on HestiaCP'
 command -v git >/dev/null || fail 'Install git first'

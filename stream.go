@@ -214,7 +214,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 	}
 	rev := revision(old.Hashes, p.DB)
 	if mode == "state" {
-		answer(w, map[string]any{"rev": rev, "db": p.DB, "history": hist, "files": len(old.Hashes), "bytes": old.Size})
+		answer(w, map[string]any{"rev": rev, "db": p.DB, "history": hist, "files": len(old.Hashes), "overview": overview(old.Hashes), "bytes": old.Size})
 		return
 	}
 	if r.Method != "POST" || q.Get("rev") != rev {

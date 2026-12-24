@@ -1,5 +1,13 @@
 const $=s=>document.querySelector(s)
 const strings={
+releaseFour:['Сведения о сайте, быстрые действия и диагностика установки.','Сайт туралы ақпарат, жылдам әрекеттер және орнатуды тексеру.','Site details, shortcuts and installation checks.'],
+visit:['Открыть сайт ↗','Сайтты ашу ↗','Open site ↗'],
+panelDB:['Базы данных ↗','Дерекқорлар ↗','Databases ↗'],
+errors:['Журнал ошибок','Қате журналы','Error log'],
+emptyLog:['Нет записей','Жазба жоқ','No entries'],
+fileCount:['Файлов','Файлдар','Files'],
+logNote:['Последние 40 строк. Не передавайте журнал целиком сторонним сервисам.','Соңғы 40 жол. Журналды толықтай бөгде қызметтерге жібермеңіз.','Last 40 lines. Do not share the raw log with third parties.'],
+503:['Данные HestiaCP недоступны. Проверьте настройки панели.','HestiaCP деректері қолжетімсіз. Панель баптауларын тексеріңіз.','HestiaCP data unavailable. Check panel settings.'],
 guideRelease:['Три шага публикации, переход в public_html и короткие команды обновления.','Жариялаудың үш қадамы, public_html және қысқа жаңарту командалары.','Three publishing steps, direct access to public_html and shorter update commands.'],
 ai:['Обработайте с ИИ','ЖИ көмегімен өңдеңіз','Edit with AI'],
 instructions:['Прикрепите ZIP к чату с ИИ, опишите изменения и скачайте готовый ZIP.','ZIP файлын ЖИ чатына тіркеңіз, өзгерістерді сипаттап, дайын ZIP файлын жүктеп алыңыз.','Attach the ZIP to your AI chat, describe your changes and download the updated ZIP.'],
@@ -193,7 +201,23 @@ async function sites(){
  $('#siteBox').hidden=$('#dbBox').hidden=$('#project').hidden=false
  await load()
 }
+$('#closeLogs').ariaLabel=t('closeDialog')
+$('#logs').onclose=()=>$('#logText').textContent=''
+$('#errors').onclick=()=>run(async()=>{
+ const result=await api('logs')
+ $('#logDomain').textContent=$('#site').value+' · '+t('logNote')
+ $('#logText').textContent=result.lines||t('emptyLog')
+ $('#logs').showModal()
+})
+$('#rollback').onclick=()=>{
+ $('#changes').open=true
+ $('#changes').scrollIntoView({block:'nearest'})
+}
+let metadata={}
 async function load(){
+ metadata={}
+ $('#facts').textContent=''
+ for(const id of ['visit','panelDB','errors','rollback'])$('#'+id).hidden=true
  reset();current=null
  $('#changes').open=false
  $('#changes').hidden=true
@@ -201,13 +225,20 @@ async function load(){
  $('#info').textContent=t('files')
  $('#choose').disabled=true
  $('#db').value=''
- const meta=await api('metadata')
+ const meta=metadata=await api('metadata')
+ if(!$('#files').hidden){
+  $('#visit').href=(meta.ssl==='no'?'http://':'https://')+$('#site').value+'/'
+  $('#visit').hidden=$('#errors').hidden=false
+  if(meta.panel){$('#panelDB').href=meta.panel;$('#panelDB').hidden=false}
+ }
  $('#db').value=meta.db
  $('#info').textContent=t('files')+(meta.db?' + '+meta.db:'')
  current=await api('state')
  $('#choose').disabled=false
  if(current.bytes)$('#info').textContent+=' · '+(current.bytes/1048576).toFixed(1)+' MiB'
- $('#changes').hidden=!current.history.length
+ const details=current.overview
+ $('#facts').textContent=[details.stack,meta.backend,meta.ssl==='yes'?'SSL ✓':meta.ssl==='no'?'HTTP':'',current.db?'MariaDB':'',t('fileCount')+' '+details.files].filter(Boolean).join('  ·  ')
+ $('#rollback').hidden=$('#changes').hidden=!current.history.length
  for(const v of current.history){
    const b=document.createElement('button'),row=document.createElement('div')
    row.className='row'
@@ -226,7 +257,7 @@ async function check(data){
  digest=r.digest
  const lines=Object.entries(r.diff).flatMap(([s,a])=>a.map(n=>s+' '+n))
  $('#filename').textContent=pending.name+' → '+$('#site').value
- $('pre').textContent=lines.join('\n')||t('same')
+ $('#review pre').textContent=lines.join('\n')||t('same')
  $('#sqlLabel').hidden=!r.sql||!current.db
  $('#changes').open=false
  $('#review').hidden=false;$('#publish').disabled=!lines.length
