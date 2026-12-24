@@ -11,6 +11,29 @@ if (empty($_SESSION["user"]) || empty($_SESSION["VERSION"])) {
 }
 if (($_SESSION["userContext"]??"")!=="admin" || !empty($_SESSION["look"]) ||
     $_SESSION["user"]!=="@ADMIN@" || empty($_SESSION["token"])) denyCD();
+// Hestia requires an in-panel referrer for protected GETs. The landing
+// document exposes no management data and can only open the fixed panel URL.
+if ($_SERVER["REQUEST_METHOD"]==="GET") {
+    $ref=parse_url($_SERVER["HTTP_REFERER"]??"");
+    $origin=($ref["host"]??"").(isset($ref["port"])?":".$ref["port"]:"");
+    if (!$origin || strcasecmp($origin,$_SERVER["HTTP_HOST"]??"")!==0) {
+        session_write_close();
+        $nonce=bin2hex(random_bytes(16));
+        header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+        ?>
+        <!doctype html><html lang="ru"><meta charset="utf-8">
+        <meta name="color-scheme" content="dark"><meta name="referrer" content="same-origin">
+        <title>CleverDrop · HestiaCP</title>
+        <?php if (!isset($_GET["panel"])): ?>
+        <script nonce="<?= $nonce ?>">location.replace('/cleverdrop-admin/?panel=1')</script>
+        <?php else: ?>
+        <p>Браузер скрывает адрес перехода внутри HestiaCP. Разрешите передачу Referer в пределах панели и повторите вход.</p>
+        <?php endif; ?>
+        <a href="/cleverdrop-admin/?panel=1">Открыть управление CleverDrop</a></html>
+        <?php
+        exit;
+    }
+}
 session_write_close();
 $TAB="SERVER";
 require $_SERVER["DOCUMENT_ROOT"]."/inc/main.php";
