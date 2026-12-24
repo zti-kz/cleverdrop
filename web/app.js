@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s)
 const strings={
+releasePackages:['CleverDrop в списке обновлений HestiaCP. Автообновление по настройке панели.','CleverDrop HestiaCP жаңартулар тізімінде. Панель баптауы бойынша автоматты жаңарту.','CleverDrop in HestiaCP Updates with automatic updates following panel policy.'],
 releaseCrown:['Поиск по доменам, возврат по короне и анимация обновления.','Тәж арқылы әкімші панеліне оралу және жаңарту анимациясы.','Crown shortcut to return to the admin dashboard and animated update progress.'],
 returnAdmin:['Вернуться в панель администратора','Әкімші панеліне оралу','Return to admin dashboard'],
 releaseAccounts:['Быстрый выбор пользователя, поиск и запоминание выбора в текущей вкладке.','Пайдаланушыны таңдау, іздеу және осы қойындыда есте сақтау.','Account buttons, search and per-tab selection.'],

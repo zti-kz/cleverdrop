@@ -2,6 +2,8 @@
 set -Eeuo pipefail
 p=/opt/cleverdrop-panel
 umask 022
+exec 8>/run/cleverdrop-panel.lock
+flock -n 8 || exit 0
 trap 'echo error > "$p/status"' EXIT
 echo running > "$p/status"
 export CD_ADMIN="$(cat "$p/admin")"

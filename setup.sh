@@ -55,6 +55,10 @@ repo=https://github.com/zti-kz/cleverdrop.git
 tag=$(git ls-remote --tags --refs "$repo" 'v*' | sed 's|.*refs/tags/||' |
   grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' | sort -V | tail -1)
 [[ -n $tag ]] || fail 'No CleverDrop release found'
+if [[ -n ${CD_AUTO_TAG:-} ]]; then
+  [[ $1 == update && $tag == "$CD_AUTO_TAG" ]] || fail 'Release changed, automatic update deferred'
+  [[ $(/usr/local/hestia/bin/v-list-sys-hestia-autoupdate plain) == Enabled ]] || fail 'Automatic updates disabled'
+fi
 echo "CleverDrop $tag"
 git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$repo" "$tmp/src"
 cd "$tmp/src"

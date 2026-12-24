@@ -1,0 +1,8 @@
+[Unit]
+Description=Hourly CleverDrop release check
+[Timer]
+OnActiveSec=30s
+OnCalendar=hourly
+AccuracySec=1min
+[Install]
+WantedBy=timers.target

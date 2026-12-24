@@ -20,7 +20,13 @@ sed "s/@ADMIN@/$admin/g" deploy/shortcut.php > "$p/shortcut"
 install -m 640 -o root -g hestiaweb "$p/shortcut" "$custom/cleverdrop-menu.php"
 install -m 644 deploy/cleverdrop-panel.path /etc/systemd/system/
 install -m 644 deploy/panel.unit /etc/systemd/system/cleverdrop-panel.service
+install -m 644 deploy/auto.py "$p/auto.py"
+install -m 644 deploy/auto.unit /etc/systemd/system/cleverdrop-check.service
+install -m 644 deploy/cleverdrop-check.timer /etc/systemd/system/
 systemctl daemon-reload
+if [[ -s /opt/cleverdrop/VERSION ]]; then
+  systemctl enable --now cleverdrop-check.timer
+fi
 systemctl enable cleverdrop-panel.path
 if ! systemctl is-active --quiet cleverdrop-panel.path; then systemctl start cleverdrop-panel.path; fi
 echo 'HestiaCP: /cleverdrop-admin/'
