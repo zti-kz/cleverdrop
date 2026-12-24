@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ! -e /opt/cleverdrop-panel ]]
-sudo groupadd hestiaweb
+sudo useradd --system --user-group hestiaweb
 sudo bash deploy/enable-panel.sh drop.test admin
 p=/opt/cleverdrop-panel
 # Exercise the real path trigger, with a recording installer instead of live DNS.
@@ -21,7 +21,7 @@ sudo mv /etc/cleverdrop/server /etc/cleverdrop/server.ci
 for mode in panel-install update; do
  if [[ $mode == update ]]; then sudo mv /etc/cleverdrop/server.ci /etc/cleverdrop/server; fi
  sudo rm -f /opt/cleverdrop-panel/status
- echo arbitrary | sudo -u nobody -g hestiaweb tee "$p/request" >/dev/null
+ echo arbitrary | sudo -u hestiaweb tee "$p/request" >/dev/null
  for i in {1..40}; do
   if grep -q done "$p/status" 2>/dev/null; then break; fi
   sleep .25
