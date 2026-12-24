@@ -33,9 +33,10 @@ set -eu
 [[ "$1" == cdstudent && "$2" == fresh.test && "$5" == none ]]
 install -d -o cdstudent -g cdstudent -m 551 /home/cdstudent/web/fresh.test
 install -d -o cdstudent -g www-data -m 751 /home/cdstudent/web/fresh.test/public_html
-cat >/usr/local/hestia/bin/v-list-web-domains <<'SITES'
+php_backend=$(php -r 'echo "PHP-".PHP_MAJOR_VERSION."_".PHP_MINOR_VERSION;')
+cat >/usr/local/hestia/bin/v-list-web-domains <<SITES
 #!/bin/bash
-echo '{"lesson.test":{"SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/lesson.test/public_html/"},"fresh.test":{"BACKEND":"PHP-8_2","SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/fresh.test/public_html/"}}'
+echo '{"lesson.test":{"BACKEND":"$php_backend","SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/lesson.test/public_html/"},"fresh.test":{"BACKEND":"PHP-8_2","SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/fresh.test/public_html/"}}'
 SITES
 CMD
 sudo tee /usr/local/hestia/bin/v-add-database >/dev/null <<'CMD'
