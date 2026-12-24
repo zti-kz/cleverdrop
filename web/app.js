@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s)
 const strings={
-sshTrust:['Для администратора добавлены команды trust-ssh и untrust-ssh для выделенного IP.','Әкімшіге жеке IP үшін trust-ssh және untrust-ssh командалары қосылды.','Added trust-ssh and untrust-ssh for administrators with a dedicated IP.'],
+sshCheck:['Диагностика блокировок текущего адреса через cleverdrop ssh-check.','Ағымдағы мекенжайдың бұғатталуын cleverdrop ssh-check арқылы тексеру.','Check current SSH address bans with cleverdrop ssh-check.'],
 invalidDomain:['Введите новый домен без https:// и пути.','Жаңа доменді https:// және жолсыз енгізіңіз.','Enter a new domain without https:// or a path.'],
 suite:["Создание сайтов, SSL, настройки PHP и базы, изолированный предпросмотр и восемь задач для ИИ.", "Сайт құру, SSL, PHP және дерекқор баптаулары, оқшауланған алдын ала қарау және ЖИ үшін сегіз тапсырма.", "Site creation, SSL, PHP and database settings, isolated previews and eight AI tasks."],
 create:["Создать сайт", "Сайт құру", "Create site"],

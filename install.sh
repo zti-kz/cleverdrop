@@ -111,7 +111,7 @@ if [[ -n $owner && -z ${update:-} ]]; then
   runuser -u "$admin" -- find "$dir/public_html" -xdev -mindepth 1 -delete
 fi
 printf '%s\n' "$admin" > "$cfg/admin"
-install -m 644 deploy/trust.py /opt/cleverdrop/trust.py
+install -m 644 deploy/ssh_check.py /opt/cleverdrop/ssh_check.py
 install -m 755 setup.sh /usr/local/bin/cleverdrop
 install -m 644 VERSION /opt/cleverdrop/VERSION
 install -d -m 755 /opt/cleverdrop/preview

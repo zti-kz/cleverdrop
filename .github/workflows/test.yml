@@ -3,13 +3,6 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  ssh-config:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 6
-    steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y fail2ban
-      - run: python3 .github/trust.py
   preview:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -31,6 +24,7 @@ jobs:
           cache: false
       - run: go test -race ./...
       - run: go vet ./...
+      - run: python3 .github/ssh_check.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22

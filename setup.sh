@@ -34,9 +34,7 @@ case ${1:-install} in
     fi
     echo "Failed checks: $failures"
     exit "$((failures>0))" ;;
-  trust-ssh|untrust-ssh)
-    [[ $EUID == 0 ]] || fail 'Run as root'
-    exec /usr/bin/python3 -I /opt/cleverdrop/trust.py "$1" ;;
+  ssh-check) exec /usr/bin/python3 -I /opt/cleverdrop/ssh_check.py ;;
   preview-enable)
     [[ $EUID == 0 ]] || fail 'Run as root'
     [[ -x /usr/bin/docker ]] || fail 'Docker Engine required for preview'
@@ -44,7 +42,7 @@ case ${1:-install} in
   version) cat /opt/cleverdrop/VERSION; exit ;;
   update) [[ -s $cfg/server ]] || fail 'CleverDrop configuration not found';;
   install) ;;
-  *) fail 'Usage: cleverdrop [install|update|version|doctor|status|logs|preview-enable|trust-ssh|untrust-ssh]' ;;
+  *) fail 'Usage: cleverdrop [install|update|version|doctor|status|logs|preview-enable|ssh-check]' ;;
 esac
 [[ $EUID == 0 && -s /etc/hestiacp/hestia.conf ]] || fail 'Run as root on HestiaCP'
 command -v git >/dev/null || fail 'Install git first'
