@@ -194,6 +194,10 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := q.Get("site")
+	if mode == "manage" {
+		manage(w, r, c, project{user, name, "", s.demo})
+		return
+	}
 	if !slices.Contains(c.Sites, name) {
 		fail(403)
 		return
@@ -258,6 +262,10 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.DB = db
+	if mode == "preview" && !s.demo {
+		preview(w, r, p)
+		return
+	}
 	if mode != "metadata" && mode != "state" && mode != "export" && mode != "publish" && mode != "check" {
 		fail(404)
 		return
@@ -396,7 +404,7 @@ func frontend(api http.Handler, host string) http.Handler {
 		if panel := os.Getenv("CD_PANEL"); panel != "" {
 			connect += " https://" + panel
 		}
-		w.Header().Set("Content-Security-Policy", "connect-src "+connect+"; default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "connect-src "+connect+"; img-src 'self' blob:; default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 		w.Header().Set("Referrer-Policy", "strict-origin")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		mux.ServeHTTP(w, r)

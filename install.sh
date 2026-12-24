@@ -113,6 +113,8 @@ fi
 printf '%s\n' "$admin" > "$cfg/admin"
 install -m 755 setup.sh /usr/local/bin/cleverdrop
 install -m 644 VERSION /opt/cleverdrop/VERSION
+install -d -m 755 /opt/cleverdrop/preview
+install -m 644 deploy/Dockerfile deploy/render.py /opt/cleverdrop/preview/
 if [[ -f /etc/nginx/conf.d/phpmyadmin.inc ]]; then
   code=$(curl --resolve "$host:443:$ip" --max-time 10 -sS -o /dev/null -w '%{http_code}' "https://$host/$pma/") || code=000
   echo "phpMyAdmin HTTPS: $code"
