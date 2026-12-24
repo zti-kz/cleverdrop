@@ -128,7 +128,7 @@ func rowChanges(names []string, a, b map[string]*dumpTable) []rowDelta {
 	return ds
 }
 
-func fileSummary(diff map[string][]string, old, next manifest) []string {
+func fileSummary(diff map[string][]string, old, next manifest, spans map[string]lineSpan) []string {
 	var lines []string
 	for _, op := range []string{"~", "+", "−"} {
 		for _, n := range diff[op] {
@@ -137,6 +137,9 @@ func fileSummary(diff map[string][]string, old, next manifest) []string {
 			}
 			line := op + " " + strings.TrimPrefix(n, "public_html/") + "  ·  " + strconv.FormatInt(old.Sizes[n], 10) + " → " + strconv.FormatInt(next.Sizes[n], 10) + " B"
 			if op == "~" {
+				if item, ok := spans[n]; ok && bytes.Equal(item.Old[:], old.Hashes[n]) && bytes.Equal(item.New[:], next.Hashes[n]) {
+					line += "  ·  " + item.Range
+				}
 				line += "  ·  " + fingerprint(old.Hashes[n]) + " → " + fingerprint(next.Hashes[n])
 			}
 			lines = append(lines, line)

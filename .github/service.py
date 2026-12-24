@@ -125,6 +125,8 @@ def publish(params, data):
     r = call("check"+params, data)
     result=call("publish"+params+"&digest="+r["digest"], data)
     assert result["health"]["TLS"]=="unknown" # fixture has no vhost IP
+lines=call("check"+q+"&rev="+rev,buf.getvalue())
+assert any("L1" in text for text in lines["fileDetails"]),lines["fileDetails"]
 index = Path("/home/cdstudent/web/lesson.test/public_html/index.html")
 original=index.stat().st_ino
 preview=call("check"+q+"&rev="+rev,buf.getvalue())

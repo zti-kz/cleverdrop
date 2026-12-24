@@ -304,6 +304,10 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 	}
 	diff := changes(old.Hashes, next.Hashes)
 	digest := revision(next.Hashes, p.DB)
+	var ranges map[string]lineSpan
+	if mode == "check" && len(diff["~"]) > 0 && !onlyDB {
+		ranges = spans(p, file)
+	}
 	var lint lintReport
 	var health *siteHealth
 	if q.Get("version") == "" {
@@ -369,5 +373,5 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		}
 		log.Print("published ", p.User, " ", p.Domain, " sql=", withDB)
 	}
-	answer(w, map[string]any{"fileDetails": fileSummary(diff, old, next), "diff": diff, "digest": digest, "sql": len(sql) > 0, "database": database, "review": info, "lint": lint, "health": health})
+	answer(w, map[string]any{"fileDetails": fileSummary(diff, old, next, ranges), "diff": diff, "digest": digest, "sql": len(sql) > 0, "database": database, "review": info, "lint": lint, "health": health})
 }

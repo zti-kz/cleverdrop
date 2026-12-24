@@ -39,3 +39,4 @@ jobs:
           go test -c -o "$RUNNER_TEMP/db.test"
           sudo env CD_TEST_DB=isolated-ci "$RUNNER_TEMP/db.test" -test.run '^TestMaria$' -test.v
       - run: bash .github/runner.sh
+      - run: bash .github/panel-job.sh

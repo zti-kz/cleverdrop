@@ -45,3 +45,12 @@ func TestReleaseGuard(t *testing.T) {
 		t.Fatal("guard")
 	}
 }
+
+func TestIntervals(t *testing.T) {
+	if got := changedLines([]byte("a\nb\nc"), []byte("a\nx\ny\nc")); got != "L2–2 → L2–3" {
+		t.Fatal(got)
+	}
+	if got := changedLines([]byte("a\nc"), []byte("a\nb\nc")); got != "∅ → L2–2" {
+		t.Fatal(got)
+	}
+}

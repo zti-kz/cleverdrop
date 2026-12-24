@@ -27,7 +27,7 @@ afterShot:["Из архива", "Архивтен", "After"],
 panelManage:["Установка и обновление в HestiaCP", "HestiaCP ішінде орнату және жаңарту", "Install and update in HestiaCP"],
 ipMissing:["IP недоступен. Проверьте адрес в HestiaCP.", "IP қолжетімсіз. HestiaCP мекенжайын тексеріңіз.", "IP unavailable. Check HestiaCP."],
 dnsSet:["Укажите этот IP в A-записи домена. Для поддомена создайте отдельную A-запись. Проверьте AAAA.", "Доменнің A жазбасына осы IP мекенжайын енгізіңіз. Ішкі доменге жеке A жазбасын қосыңыз. AAAA тексеріңіз.", "Point the domain’s A record to this IP. Add a separate A record for a subdomain. Check AAAA."],
-detailsLimit:["Размер файлов до и после, фрагменты SHA-256. Подробности для первых 300 файлов.", "Алдыңғы және кейінгі өлшем, SHA-256 үзінділері. Алғашқы 300 файл.", "Before and after sizes and SHA-256 prefixes for the first 300 files."],
+detailsLimit:["Размер до и после, диапазон строк L и фрагменты SHA-256. Подробности для первых 300 файлов.", "Алдыңғы және кейінгі өлшем, жол аралығы, SHA-256 үзінділері. Алғашқы 300 файл.", "Before and after sizes, line ranges and SHA-256 prefixes for the first 300 files."],
 
 sshCheck:['Диагностика блокировок текущего адреса через cleverdrop ssh-check.','Ағымдағы мекенжайдың бұғатталуын cleverdrop ssh-check арқылы тексеру.','Check current SSH address bans with cleverdrop ssh-check.'],
 invalidDomain:['Введите новый домен без https:// и пути.','Жаңа доменді https:// және жолсыз енгізіңіз.','Enter a new domain without https:// or a path.'],

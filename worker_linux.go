@@ -66,6 +66,9 @@ func work(mode, dir string) error {
 	if e != nil || !info.IsDir() {
 		return invalid
 	}
+	if mode == "lines" {
+		return lineReview(root, os.Stdin, os.Stdout)
+	}
 	if mode == "detect" {
 		return detectConfig(root, os.Stdout)
 	}
