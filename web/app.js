@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s)
 const strings={
+releaseEight:['Ссылка разработчика ведёт на страницу CleverDrop.','Әзірлеуші сілтемесі CleverDrop бетіне апарады.','The developer link opens the CleverDrop page.'],
 releaseSix:['Исправлена проверка HTTPS при обновлении приложения и команд управления.','Қолданба мен басқару командаларын жаңартудағы HTTPS тексерісі түзетілді.','Fixed HTTPS verification when updating the app and CLI.'],
 releaseFive:['Проверка ZIP и PHP, предупреждения об удалении файлов и диагностика после публикации.','ZIP және PHP тексеру, жойылатын файлдар мен жариялау нәтижесі туралы ақпарат.','ZIP and PHP checks, deletion warnings and post-publish diagnostics.'],
 added:['Добавлено','Қосылады','Added'],modified:['Изменено','Өзгертіледі','Changed'],removed:['Будет удалено','Жойылады','Will delete'],
