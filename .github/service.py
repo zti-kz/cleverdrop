@@ -37,6 +37,20 @@ call("sites?owner=outsider",code=403)
 q = "?site=lesson.test&owner=cdstudent"
 call("bind"+q+"&db=cdstudent_db", b"")
 rev = call("state"+q)["rev"]
+assert "PHP Warning" in call("logs"+q)["lines"]
+call("logs?site=other.test&owner=cdstudent",code=403)
+for broken in [False,True]:
+    nested=io.BytesIO()
+    with zipfile.ZipFile(nested,"w") as z:
+        z.writestr("outer/public_html/index.php", "<?php echo ;" if broken else "<?php echo 1;")
+    params=q+"&rev="+rev
+    result=call("check"+params,nested.getvalue())
+    assert result["review"]["prefix"]=="outer/"
+    assert result["lint"]["Checked"]==1, result["lint"]
+    assert bool(result["lint"]["Failed"])==broken
+    if broken:
+        call("publish"+params+"&digest="+result["digest"],nested.getvalue(),code=422)
+        assert Path("/home/cdstudent/web/lesson.test/public_html/index.html").read_text().strip()=="demo"
 source = zipfile.ZipFile(io.BytesIO(call("export"+q)))
 assert set(source.namelist()) == {"PROJECT.md","database.sql","public_html/index.html","public_html/large.bin"}
 assert b"INSERT INTO" in source.read("database.sql")
@@ -46,7 +60,8 @@ with zipfile.ZipFile(buf,"w") as z:
     z.writestr("database.sql","CREATE TABLE lesson (id int); INSERT INTO lesson VALUES (2);")
 def publish(params, data):
     r = call("check"+params, data)
-    call("publish"+params+"&digest="+r["digest"], data)
+    result=call("publish"+params+"&digest="+r["digest"], data)
+    assert result["health"]["TLS"]=="unknown" # fixture has no vhost IP
 publish(q+"&sql=yes&rev="+rev, buf.getvalue())
 index = Path("/home/cdstudent/web/lesson.test/public_html/index.html")
 assert index.read_text() == "new" and index.owner()=="cdstudent"

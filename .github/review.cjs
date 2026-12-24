@@ -1,0 +1,20 @@
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const src=fs.readFileSync('web/app.js','utf8')
+const elements={}
+const $=id=>elements[id]??={hidden:false,replaceChildren(){this.items=[]},append(n){this.items.push(n)},classList:{toggle(){}},scrollIntoView(){}}
+const document={createElement(){return {}}}
+const t=key=>key
+const current={overview:{files:2}}
+eval(src.slice(src.indexOf('function checklist('),src.indexOf("$('#recover').onclick"))+String.raw`
+checklist({diff:{'−':['public_html/.env','public_html/index.php'],'+':['public_html/index.html']},review:{prefix:'folder/',entry:'index.html'},lint:{Total:2,Checked:1,Failed:['index.php']}})
+const result=$('#checklist').items.map(x=>x.textContent).join(' ')
+for(const item of ['important','many','noLint','badPHP','folder/','index.html'])assert.ok(result.includes(item),item)
+showHealth({HTTP:500,TLS:'ok',Errors:['PHP Fatal error'],Logs:true})
+assert.equal($('#healthTitle').textContent,'attention')
+assert.equal($('#recover').hidden,false)
+assert.ok(diagnostic.includes('HTTP 500'))
+showHealth({HTTP:200,TLS:'ok',Errors:[],Logs:true})
+assert.equal($('#healthTitle').textContent,'healthy')
+assert.equal($('#recover').hidden,true)
+console.log('Review and health notices OK')
+`)

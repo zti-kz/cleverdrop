@@ -27,6 +27,7 @@ var dbError = errors.New("database unavailable")
 type manifest struct {
 	Hashes site
 	Size   int64
+	Prefix string
 }
 
 func (m *manifest) add(n string, r io.Reader, out io.Writer) error {
@@ -61,16 +62,22 @@ func inspect(f *os.File, index bool, dest string) (manifest, []byte, error) {
 	if len(z.File) > fileLimit+2 {
 		return m, nil, tooBig
 	}
+	prefix := container(z)
+	m.Prefix = prefix
 	wrapped := false
 	for _, item := range z.File {
-		if strings.HasPrefix(item.Name, "public_html/") {
+		if strings.HasPrefix(strings.TrimPrefix(item.Name, prefix), "public_html/") {
 			wrapped = true
 		}
 	}
 	var sql bytes.Buffer
 	gotIndex := false
 	for _, item := range z.File {
-		n := strings.TrimSuffix(item.Name, "/")
+		raw := item.Name
+		if raw == prefix && prefix != "" {
+			continue
+		}
+		n := strings.TrimSuffix(strings.TrimPrefix(raw, prefix), "/")
 		if !safe(n) {
 			return m, nil, invalid
 		}
@@ -256,6 +263,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		}
 		return
 	}
+	info := reviewInfo(next.Hashes, next.Size, next.Prefix)
 	if withDB && (len(sql) == 0 || p.DB == "") {
 		fail(412)
 		return
@@ -268,6 +276,15 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 	}
 	diff := changes(old.Hashes, next.Hashes)
 	digest := revision(next.Hashes, p.DB)
+	var lint lintReport
+	var health *siteHealth
+	if q.Get("version") == "" {
+		lint = lintChanges(p, file, diff)
+		if mode == "publish" && len(lint.Failed) > 0 {
+			fail(422)
+			return
+		}
+	}
 	if mode == "publish" {
 		if q.Get("digest") != digest || len(diff) == 0 {
 			fail(409)
@@ -278,6 +295,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			fail(507)
 			return
 		}
+		before, logErr := errorTail(p)
 		publish := func() error { return invoke(p, "write", file, io.Discard) }
 		if withDB && !bytes.Equal(old.Hashes[dumpName], next.Hashes[dumpName]) {
 			e = deployDatabase(p.DB, sql, publish)
@@ -294,7 +312,8 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			os.Remove(filepath.Join(p.dir(), hist[len(hist)-1].ID+".zip"))
 			hist = hist[:len(hist)-1]
 		}
+		health = probeSite(p, before, logErr)
 		log.Print("published ", p.User, " ", p.Domain, " sql=", withDB)
 	}
-	answer(w, map[string]any{"diff": diff, "digest": digest, "sql": len(sql) > 0})
+	answer(w, map[string]any{"diff": diff, "digest": digest, "sql": len(sql) > 0, "review": info, "lint": lint, "health": health})
 }

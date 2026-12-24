@@ -352,7 +352,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		}
 		log.Print("published ", user, " ", name, " sql=", withDB)
 	}
-	answer(w, map[string]any{"diff": diff, "digest": digest, "sql": hasSQL})
+	answer(w, map[string]any{"diff": diff, "digest": digest, "sql": hasSQL, "review": reviewInfo(next, 0, "")})
 }
 func frontend(api http.Handler, host string) http.Handler {
 	mux := http.NewServeMux()

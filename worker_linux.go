@@ -13,6 +13,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"syscall"
 	"time"
@@ -64,6 +65,9 @@ func work(mode, dir string) error {
 	info, e := os.Lstat(root)
 	if e != nil || !info.IsDir() {
 		return invalid
+	}
+	if strings.HasPrefix(mode, "lint-") {
+		return lintInput(strings.TrimPrefix(mode, "lint-"), os.Stdin, os.Stdout)
 	}
 	if mode == "read" || mode == "scan" {
 		m := manifest{Hashes: site{}}

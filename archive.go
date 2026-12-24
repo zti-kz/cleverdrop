@@ -53,9 +53,10 @@ func decode(data []byte, requireIndex bool) (site, error) {
 	if e != nil || len(z.File) > maxEntries {
 		return nil, invalid
 	}
+	prefix := container(z)
 	wrapped := false
 	for _, f := range z.File {
-		if strings.HasPrefix(f.Name, "public_html/") {
+		if strings.HasPrefix(strings.TrimPrefix(f.Name, prefix), "public_html/") {
 			wrapped = true
 		}
 	}
@@ -63,7 +64,11 @@ func decode(data []byte, requireIndex bool) (site, error) {
 	left := int64(limit)
 	seen := map[string]bool{}
 	for _, f := range z.File {
-		n := strings.TrimSuffix(f.Name, "/")
+		raw := f.Name
+		if raw == prefix && prefix != "" {
+			continue
+		}
+		n := strings.TrimSuffix(strings.TrimPrefix(raw, prefix), "/")
 		if !safe(n) || seen[n] {
 			return nil, invalid
 		}

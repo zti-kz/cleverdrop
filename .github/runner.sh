@@ -20,7 +20,10 @@ fixture(){
 }
 fixture user '{"admin":{"SUSPENDED":"no","ROLE":"admin"},"cdstudent":{"SUSPENDED":"no","ROLE":"user"}}'
 fixture users '{"admin":{"SUSPENDED":"no","ROLE":"admin"},"cdstudent":{"SUSPENDED":"no","ROLE":"user"}}' 
-fixture web-domains '{"lesson.test":{"SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/lesson.test/public_html/"}}'
+php_backend=$(php -r 'echo "PHP-".PHP_MAJOR_VERSION."_".PHP_MINOR_VERSION;')
+test -x "/usr/bin/php$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
+fixture web-domain-errorlog 'PHP Warning: fixture'
+fixture web-domains '{"lesson.test":{"BACKEND":"'"$php_backend"'","SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/lesson.test/public_html/"}}'
 fixture databases '{"cdstudent_db":{"SUSPENDED":"no","HOST":"localhost","TYPE":"mysql"}}'
 sudo mariadb -e 'CREATE DATABASE cdstudent_db; CREATE TABLE cdstudent_db.lesson(id int); INSERT INTO cdstudent_db.lesson VALUES (1)'
 sudo install -m 644 deploy/*.service /etc/systemd/system/

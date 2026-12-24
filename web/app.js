@@ -1,5 +1,25 @@
 const $=s=>document.querySelector(s)
 const strings={
+releaseFive:['Проверка ZIP и PHP, предупреждения об удалении файлов и диагностика после публикации.','ZIP және PHP тексеру, жойылатын файлдар мен жариялау нәтижесі туралы ақпарат.','ZIP and PHP checks, deletion warnings and post-publish diagnostics.'],
+added:['Добавлено','Қосылады','Added'],modified:['Изменено','Өзгертіледі','Changed'],removed:['Будет удалено','Жойылады','Will delete'],
+unpacked:['После распаковки','Архивтен кейін','Uncompressed'],
+nested:['Убрана внешняя папка','Сыртқы қалта алынды','Outer folder removed'],
+important:['Будут удалены важные файлы','Маңызды файлдар жойылады','Important files will be deleted'],
+many:['Будет удалено больше половины файлов сайта. Проверьте, что ZIP содержит весь проект.','Сайт файлдарының жартысынан көбі жойылады. ZIP толық екенін тексеріңіз.','More than half the site files will be removed. Check that the ZIP is complete.'],
+checkedPHP:['Проверено изменённых PHP-файлов','Тексерілген PHP файлдары','Changed PHP files checked'],
+noLint:['Часть файлов не проверена. Проверьте PHP вручную.','Кейбір файлдар тексерілмеді. PHP кодын тексеріңіз.','Not all files were checked. Review PHP manually.'],
+badPHP:['PHP не прошёл проверку. Исправьте файлы и загрузите ZIP заново.','PHP тексеруден өтпеді. Файлдарды түзетіп, ZIP қайта жүктеңіз.','PHP check failed. Fix the files and upload again.'],
+copyError:['Скопировать сводку для ИИ','ЖИ үшін қорытындыны көшіру','Copy summary for AI'],
+errorCopied:['Сводка скопирована без содержимого журнала.','Журнал мәтінінсіз қорытынды көшірілді.','Summary copied without raw logs.'],
+healthy:['Опубликовано. Главная страница отвечает.','Жарияланды. Басты бет жауап берді.','Published. Home page responded.'],
+attention:['Опубликовано. Проверьте сайт.','Жарияланды. Сайтты тексеріңіз.','Published. Check the site.'],
+unknown:['Не удалось проверить','Тексеру мүмкін болмады','Could not verify'],
+redirect:['Перенаправление не проверялось дальше','Қайта бағыттау әрі қарай тексерілмеді','Redirect not followed'],
+noErrors:['Новых типовых ошибок в журнале не обнаружено','Жаңа типтік қателер анықталмады','No new recognized errors in the log'],
+noLog:['Журнал недоступен','Журнал қолжетімсіз','Log unavailable'],
+fixPrompt:['Помоги разобраться с результатом проверки сайта после публикации. Дай пошаговый план диагностики.','Сайт жарияланғаннан кейінгі тексеруді түсіндіріп, қадамдар ұсын.','Explain these post-deployment checks and suggest diagnostic steps.'],
+publishing:['Публикуем и проверяем сайт…','Сайтты жариялап, тексеріп жатырмыз…','Publishing and checking the site…'],
+refreshFailed:['Публикация завершена. Обновите страницу для получения актуальных данных.','Жарияланды. Бетті жаңартыңыз.','Published. Reload the page to refresh the project.'],
 releaseFour:['Сведения о сайте, быстрые действия и диагностика установки.','Сайт туралы ақпарат, жылдам әрекеттер және орнатуды тексеру.','Site details, shortcuts and installation checks.'],
 visit:['Открыть сайт ↗','Сайтты ашу ↗','Open site ↗'],
 panelDB:['Базы данных ↗','Дерекқорлар ↗','Databases ↗'],
@@ -172,6 +192,7 @@ function fill(selector,list){
  $(selector).replaceChildren(...list.map(n=>new Option(n,n)))
 }
 async function sites(){
+ $('#health').hidden=true
  reset();current=null;$('#project').hidden=true
  $('#siteBox').hidden=$('#dbBox').hidden=true
  const c=await api('sites')
@@ -215,6 +236,7 @@ $('#rollback').onclick=()=>{
 }
 let metadata={}
 async function load(){
+ $('#health').hidden=true
  metadata={}
  $('#facts').textContent=''
  for(const id of ['visit','panelDB','errors','rollback'])$('#'+id).hidden=true
@@ -249,18 +271,64 @@ async function load(){
  }
 }
 function params(){return {rev:current.rev,version:pending.id||'',sql:$('#sql').checked?'yes':'no',digest:digest||''}}
+function checklist(r){
+ const box=$('#checklist')
+ box.replaceChildren()
+ const add=(text,kind='')=>{
+   const el=document.createElement('p')
+   el.textContent=text;el.className=kind;box.append(el)
+ }
+ const deleted=r.diff['−']||[]
+ const count=k=>(r.diff[k]||[]).filter(n=>n!=='database.sql').length
+ add([t('added')+' '+count('+'),t('modified')+' '+count('~'),t('removed')+' '+count('−')].join('  ·  '),'counts')
+ const info=r.review||{}
+ add([info.entry,r.sql?'database.sql':'',info.size?t('unpacked')+' '+(info.size/1048576).toFixed(2)+' MiB':''].filter(Boolean).join('  ·  '))
+ if(info.prefix)add(t('nested')+' — '+info.prefix)
+ const critical=deleted.filter(n=>/\/(\.env|\.htaccess|wp-config\.php|config\.php|composer\.json|index\.(php|html?))$/i.test(n))
+ if(critical.length)add(t('important')+' — '+critical.slice(0,6).join(', '),'warning')
+ if(count('−')>current.overview.files/2)add(t('many'),'warning')
+ const lint=r.lint
+ if(lint?.Total){
+   add(t('checkedPHP')+' '+lint.Checked+'/'+lint.Total+(lint.Version?' · PHP '+lint.Version:''))
+   if(lint.Checked<lint.Total)add(t('noLint'),'warning')
+   if(lint.Failed?.length)add(t('badPHP')+' '+lint.Failed.join(', '),'failure')
+ }
+}
+let diagnostic=''
+function showHealth(h){
+ if(!h)return
+ const ok=h.HTTP>=200&&h.HTTP<300&&h.TLS!=='unknown'&&!h.Errors.length
+ const items=[h.HTTP?'HTTP '+h.HTTP:t('unknown'),h.TLS==='ok'?'TLS ✓':h.TLS==='off'?'HTTP · TLS —':'TLS · '+t('unknown')]
+ if(h.HTTP>=300&&h.HTTP<400)items.push(t('redirect'))
+ items.push(h.Logs?(h.Errors.join(', ')||t('noErrors')):t('noLog'))
+ diagnostic=t('fixPrompt')+'\n'+items.join('\n')
+ $('#healthText').textContent=items.join(' · ')
+ $('#healthTitle').textContent=t(ok?'healthy':'attention')
+ $('#health').classList.toggle('warning',!ok)
+ $('#recover').hidden=ok||$('#changes').hidden
+ $('#manualError').hidden=true
+ $('#health').hidden=false
+ $('#health').scrollIntoView({block:'nearest'})
+}
+$('#recover').onclick=()=>$('#rollback').click()
+$('#hideHealth').onclick=()=>$('#health').hidden=true
+$('#copyError').onclick=async()=>{
+ try{await navigator.clipboard.writeText(diagnostic);message(t('errorCopied'))}
+ catch{const field=$('#manualError');field.value=diagnostic;field.hidden=false;field.select()}
+}
 async function check(data){
  if(!current)throw Error('409')
  if(data){reset();pending=data}
  $('#publish').disabled=true
  const r=await api('check',params(),pending.file||'')
  digest=r.digest
+ checklist(r)
  const lines=Object.entries(r.diff).flatMap(([s,a])=>a.map(n=>s+' '+n))
  $('#filename').textContent=pending.name+' → '+$('#site').value
  $('#review pre').textContent=lines.join('\n')||t('same')
  $('#sqlLabel').hidden=!r.sql||!current.db
  $('#changes').open=false
- $('#review').hidden=false;$('#publish').disabled=!lines.length
+ $('#review').hidden=false;$('#publish').disabled=!lines.length||!!r.lint?.Failed?.length
  $('#review').scrollIntoView({block:'nearest'})
 }
 $('#owner').onchange=()=>run(sites)
@@ -291,7 +359,14 @@ $('#cancel').onclick=reset
 $('#sql').onchange=()=>run(()=>check())
 $('#publish').onclick=()=>run(async()=>{
  if(!confirm(t('confirm')+' '+$('#site').value+'?'+($('#sql').checked?'\n'+t('confirmDB')+' '+current.db:'')))return
- await api('publish',params(),pending.file||'');await load();message(t('done'))
+ message(t('publishing'),false,true)
+ const result=await api('publish',params(),pending.file||'')
+ try{await load()}catch(e){
+   if(e.message==='401')throw e
+   message(t('refreshFailed'),true)
+ }
+ if(result.health)showHealth(result.health)
+ else if(working)message(t('done'))
 })
 $('#choose').onclick=()=>$('#file').click()
 function selectFile(files){
