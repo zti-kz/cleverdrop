@@ -6,27 +6,22 @@ if (($_SESSION["userContext"] ?? "") === "admin" &&
 ?>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const bar = document.querySelector('.top-bar-menu');
+    if (!/^\/list\/updates(?:\/index\.php|\/)?$/.test(location.pathname)) return;
+    const bar = document.querySelector('.toolbar .toolbar-buttons');
     if (!bar || bar.querySelector('a[href="/cleverdrop-admin/"]')) return;
-    const settings = bar.querySelector('a[href="/list/server/"]')?.closest('li');
-    const next = settings || bar.querySelector('li.top-bar-menu-item');
-    if (!next) return;
-    const item = document.createElement('li');
-    item.className = 'top-bar-menu-item';
     const link = document.createElement('a');
     link.href = '/cleverdrop-admin/';
-    link.className = 'top-bar-menu-link';
-    link.title = 'CleverDrop';
-    link.style.cssText = 'width:auto;gap:6px;white-space:nowrap';
+    link.className = 'button button-secondary';
     const icon = document.createElement('i');
-    icon.className = 'fas fa-cloud';
+    icon.className = 'fas fa-cloud icon-blue';
     icon.setAttribute('aria-hidden','true');
-    const name = document.createElement('span');
-    name.textContent = 'CleverDrop';
-    name.style.cssText = 'font-size:14px;font-weight:600';
-    link.append(icon,name);
-    item.append(link);
-    next.before(item);
+    const lang = document.documentElement.lang.toLowerCase().slice(0,2);
+    const installed = <?= is_file('/opt/cleverdrop/VERSION') ? 'true' : 'false' ?>;
+    const labels = installed
+        ? {ru:'Обновить CleverDrop', kk:'CleverDrop жаңарту', en:'Update CleverDrop'}
+        : {ru:'Установить CleverDrop', kk:'CleverDrop орнату', en:'Install CleverDrop'};
+    link.append(icon, document.createTextNode(labels[lang] || labels.en));
+    bar.append(link);
 }, {once:true});
 </script>
 <?php } ?>

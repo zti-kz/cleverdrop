@@ -42,9 +42,10 @@ with tempfile.TemporaryDirectory() as folder:
             assert 'location.replace' in external.text and '<form' not in external.text
             page=send('/admin.php?panel=1',cookie,ref=f'http://127.0.0.1:{port}/cleverdrop-admin/')
             assert page.status==200,page.text
-            form=dict(confirm='drop.test',token='test',cd_manage=re.search('name="cd_manage" value="([^"]+)"',page.text)[1])
+            assert 'name="confirm"' not in page.text
+            form=dict(token='test',cd_manage=re.search('name="cd_manage" value="([^"]+)"',page.text)[1])
             assert send('/admin.php',cookie,{**form,'token':'invalid'}).status==403
-            assert send('/admin.php',cookie,{**form,'confirm':'wrong.test'}).status==403
+            assert send('/admin.php',cookie,{**form,'cd_manage':'invalid'}).status==403
             assert not (d/'request').exists()
             assert send('/admin.php',cookie,form).status==303
             assert (d/'request').read_text()=="start\n"
@@ -57,7 +58,7 @@ with tempfile.TemporaryDirectory() as folder:
                 base=f'http://127.0.0.1:{port}'
                 page.goto(base+'/auth.php')
                 page.goto(base+'/cleverdrop-admin/')
-                page.wait_for_selector('form input[name=confirm]',timeout=4500)
+                page.wait_for_selector('form button',timeout=4500)
                 print('Chrome: direct admin entry OK')
                 browser.close()
     finally:

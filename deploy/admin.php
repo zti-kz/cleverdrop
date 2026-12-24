@@ -46,7 +46,7 @@ if ($_SERVER["REQUEST_METHOD"]==="POST"){
     if (!isset($_SESSION["cd_manage"]) || !is_string($_POST["cd_manage"]??null)
         || !hash_equals($_SESSION["cd_manage"],$_POST["cd_manage"]) ||
         !is_string($_POST["token"]??null) || !hash_equals($_SESSION["token"],$_POST["token"])
-        || ($_POST["confirm"]??"")!=="@HOST@" || $job==="running") denyCD();
+        || $job==="running") denyCD();
     unset($_SESSION["cd_manage"]);
     if (@file_put_contents($base."request","start\n",LOCK_EX)===false){http_response_code(503);exit;}
     session_write_close();
@@ -70,6 +70,6 @@ $labels=["done"=>"Операция завершена", "error"=>"Ошибка. 
 <form method="post" action="/cleverdrop-admin/">
 <input type="hidden" name="token" value="<?= htmlspecialchars($_SESSION["token"],ENT_QUOTES) ?>">
 <input type="hidden" name="cd_manage" value="<?= htmlspecialchars($_SESSION["cd_manage"],ENT_QUOTES) ?>">
-<label>Для подтверждения введите <strong>@HOST@</strong><input required autocomplete="off" name="confirm"></label>
+<p><strong>@HOST@</strong></p>
 <button><?= $version?"Обновить CleverDrop":"Установить CleverDrop" ?></button></form>
 <?php endif; if($version): ?><a href="https://@HOST@/">Открыть CleverDrop ↗</a><?php endif; ?></main></html>

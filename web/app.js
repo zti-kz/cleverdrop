@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s)
 const strings={
+releaseActions:['Обновление из окна релизов и раздела обновлений HestiaCP без ввода домена.','Домен енгізбей, шығарылымдар терезесінен және HestiaCP жаңартуларынан жаңарту.','Update from Releases or HestiaCP Updates without typing the domain.'],
 adminUpdate:['Обновить CleverDrop','CleverDrop жаңарту','Update CleverDrop'],
 releaseMenu:['Кнопки обновления в CleverDrop и HestiaCP. Исправлена сборка через systemd.','HestiaCP мәзіріне CleverDrop қосылды. Systemd арқылы құрастыру түзетілді.','CleverDrop in the HestiaCP toolbar and a fix for systemd update builds.'],
 releaseEntry:['Исправлен переход в управление CleverDrop из закладки и по внешней ссылке.','Бетбелгі мен сыртқы сілтеме арқылы CleverDrop басқаруына кіру түзетілді.','Fixed access to CleverDrop management from bookmarks and external links.'],
@@ -27,7 +28,6 @@ undoGood:["Новая версия вызвала ошибку. Предыдущ
 undoBad:["Ошибка восстановления файлов. Проверьте резервную копию.", "Файлдар қалпына келмеді. Көшірмені тексеріңіз.", "File rollback failed. Check your backup."],
 beforeShot:["До публикации", "Жариялауға дейін", "Before"],
 afterShot:["Из архива", "Архивтен", "After"],
-panelManage:["Установка и обновление в HestiaCP", "HestiaCP ішінде орнату және жаңарту", "Install and update in HestiaCP"],
 ipMissing:["IP недоступен. Проверьте адрес в HestiaCP.", "IP қолжетімсіз. HestiaCP мекенжайын тексеріңіз.", "IP unavailable. Check HestiaCP."],
 dnsSet:["Укажите этот IP в A-записи домена. Для поддомена создайте отдельную A-запись. Проверьте AAAA.", "Доменнің A жазбасына осы IP мекенжайын енгізіңіз. Ішкі доменге жеке A жазбасын қосыңыз. AAAA тексеріңіз.", "Point the domain’s A record to this IP. Add a separate A record for a subdomain. Check AAAA."],
 detailsLimit:["Размер до и после, диапазон строк L и фрагменты SHA-256. Подробности для первых 300 файлов.", "Алдыңғы және кейінгі өлшем, жол аралығы, SHA-256 үзінділері. Алғашқы 300 файл.", "Before and after sizes, line ranges and SHA-256 prefixes for the first 300 files."],
@@ -289,8 +289,6 @@ async function sites(preferred){
  $('#adminUpdate').hidden=!c.PanelManage
  if(c.PanelManage)$('#adminUpdate').href=c.PanelManage
  else $('#adminUpdate').removeAttribute('href')
- $('#panelManage').hidden=!c.PanelManage
- if(c.PanelManage)$('#panelManage').href=c.PanelManage
  document.body.classList.remove('signed-out');$('#welcome').hidden=true;$('#dashboard').hidden=false
  $('#logout').hidden=c.Demo
  const files=$('#files')
