@@ -14,6 +14,10 @@ install -m 755 setup.sh "$p/setup"
 if [[ ! -f $p/request ]]; then install -o root -g hestiaweb -m 0620 /dev/null "$p/request"; fi
 sed -e "s/@HOST@/$host/g" -e "s/@ADMIN@/$admin/g" deploy/admin.php > "$p/page"
 install -m 640 -o root -g hestiaweb "$p/page" "$www/index.php"
+custom=/usr/local/hestia/web/js/custom_scripts
+if [[ ! -d $custom ]]; then install -d -m 755 "$custom"; fi
+sed "s/@ADMIN@/$admin/g" deploy/shortcut.php > "$p/shortcut"
+install -m 640 -o root -g hestiaweb "$p/shortcut" "$custom/cleverdrop-menu.php"
 install -m 644 deploy/cleverdrop-panel.path /etc/systemd/system/
 install -m 644 deploy/panel.unit /etc/systemd/system/cleverdrop-panel.service
 systemctl daemon-reload

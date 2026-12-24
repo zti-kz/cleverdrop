@@ -3,6 +3,9 @@ set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ! -e /opt/cleverdrop-panel ]]
 sudo useradd --system --user-group hestiaweb
 sudo bash deploy/enable-panel.sh drop.test admin
+hook=/usr/local/hestia/web/js/custom_scripts/cleverdrop-menu.php
+sudo -u hestiaweb php -r '$_SESSION=["userContext"=>"admin","user"=>"admin","VERSION"=>"1"]; include $argv[1];' "$hook" | grep -Fq '/cleverdrop-admin/'
+test -z "$(sudo -u hestiaweb php -r '$_SESSION=["userContext"=>"admin","user"=>"admin","VERSION"=>"1","look"=>"student"]; include $argv[1];' "$hook")"
 p=/opt/cleverdrop-panel
 # Exercise the real path trigger, with a recording installer instead of live DNS.
 sudo tee "$p/setup" >/dev/null <<'STUB'

@@ -34,6 +34,14 @@ if [[ -e $cfg/server ]]; then
 fi
 if [[ ${CD_UPDATE_ONLY:-} == 1 && ( -z ${update:-} || -z $owner ) ]]; then fail 'Existing domain and configuration required for update'; fi
 if [[ -e $H/web/cleverdrop/index.php ]];then grep -q 'CleverDrop SSO' "$H/web/cleverdrop/index.php" || fail 'Panel path in use';fi
+# Also applies when the updater was started by an older panel unit.
+panel_build_env() {
+  export HOME=$1
+  export GOPATH="${GOPATH:-$HOME/go}"
+  export GOMODCACHE="${GOMODCACHE:-$GOPATH/pkg/mod}"
+  export GOCACHE="${GOCACHE:-$HOME/.cache/go-build}"
+}
+panel_build_env /root
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 if ! command -v go >/dev/null || ! go version | grep -Eq 'go1\.(2[5-9]|[3-9][0-9])\.';then
@@ -122,6 +130,9 @@ if [[ -f /etc/nginx/conf.d/phpmyadmin.inc ]]; then
   code=$(curl --resolve "$host:443:$ip" --max-time 10 -sS -o /dev/null -w '%{http_code}' "https://$host/$pma/") || code=000
   echo "phpMyAdmin HTTPS: $code"
   if [[ ! -f /usr/share/phpmyadmin/hestia-sso.php ]]; then echo 'phpMyAdmin: standard login (SSO not installed)'; fi
+fi
+if [[ -f /opt/cleverdrop-panel/status ]] && grep -Fxq error /opt/cleverdrop-panel/status; then
+  echo done > /opt/cleverdrop-panel/status
 fi
 echo "CleverDrop $(cat VERSION) https://$host"
 
