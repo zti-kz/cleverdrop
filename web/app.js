@@ -1,5 +1,44 @@
 const $=s=>document.querySelector(s)
 const strings={
+invalidDomain:['Введите новый домен без https:// и пути.','Жаңа доменді https:// және жолсыз енгізіңіз.','Enter a new domain without https:// or a path.'],
+suite:["Создание сайтов, SSL, настройки PHP и базы, изолированный предпросмотр и восемь задач для ИИ.", "Сайт құру, SSL, PHP және дерекқор баптаулары, оқшауланған алдын ала қарау және ЖИ үшін сегіз тапсырма.", "Site creation, SSL, PHP and database settings, isolated previews and eight AI tasks."],
+create:["Создать сайт", "Сайт құру", "Create site"],
+domainName:["Домен или поддомен", "Домен немесе ішкі домен", "Domain or subdomain"],
+dnsHelp:["Направьте DNS-запись A на IP сервера. Проверьте также AAAA. После обновления DNS выпустите SSL в настройках.", "DNS A жазбасын сервер IP мекенжайына бағыттап, AAAA жазбасын тексеріңіз. DNS жаңарған соң SSL қосыңыз.", "Point the A record to the server IP and check AAAA. Once DNS updates, issue SSL in settings."],
+siteKind:["Начальное содержимое", "Бастапқы мазмұн", "Starter site"],
+blankSite:["Пустая страница для загрузки ZIP", "ZIP жүктеуге арналған бос бет", "Blank page for ZIP upload"],
+newDB:["Создать и привязать базу", "Дерекқор құру және байланыстыру", "Create and link database"],
+settings:["Настройки сайта", "Сайт баптаулары", "Site settings"],
+cert:["Выпустить SSL", "SSL алу", "Issue SSL"],
+renewSSL:["Перевыпустить SSL", "SSL жаңарту", "Reissue SSL"],
+changePHP:["Сменить PHP", "PHP ауыстыру", "Change PHP"],
+clearCache:["Очистить кеш Nginx", "Nginx кешін тазарту", "Purge Nginx cache"],
+bindHint:["Новая база заменит выбор в CleverDrop. Для существующего сайта обновите настройки подключения в его коде.", "Жаңа дерекқор CleverDrop таңдауын өзгертеді. Сайт кодындағы қосылым баптауларын жаңартыңыз.", "A new database changes the selection in CleverDrop. Update the existing site’s connection settings in its code."],
+dnsCheck:["Проверить DNS и сайт", "DNS пен сайтты тексеру", "Check DNS and site"],
+saveKeys:["Сохраните логин и пароль. После закрытия окна они больше не появятся.", "Логин мен құпиясөзді сақтаңыз. Терезені жапқаннан кейін олар көрсетілмейді.", "Save the username and password. They won't be shown again."],
+bindDB:["Привязка базы", "Дерекқорды байланыстыру", "Link database"],
+forceHTTPS:["Перенаправление на HTTPS", "HTTPS бағыты", "HTTPS redirect"],
+wpInstall:["Установка WordPress", "WordPress орнату", "Install WordPress"],
+domainCheck:["Проверка каталога сайта", "Сайт бумасын тексеру", "Verify web directory"],
+starter:["Начальные файлы", "Бастапқы файлдар", "Starter files"],
+certHelp:["Проверьте DNS, доступность порта 80 и журнал Let's Encrypt в HestiaCP.", "DNS, 80 портын және HestiaCP ішіндегі Let's Encrypt журналын тексеріңіз.", "Check DNS, port 80 and the Let's Encrypt log in HestiaCP."],
+panelHelp:["Проверьте доступность функции, лимиты и журнал HestiaCP.", "Мүмкіндікті, шектеулерді және HestiaCP журналын тексеріңіз.", "Check feature availability, quotas and HestiaCP logs."],
+preview:["Предпросмотр", "Алдын ала қарау", "Preview"],
+previewNote:["Снимок страницы из ZIP с временной базой. Внешние ресурсы отключены. Введите путь, например /about/.", "Уақытша дерекқормен ZIP бетінің суреті. Сыртқы ресурстар өшірулі. Жолды енгізіңіз, мысалы /about/.", "Page snapshot from the ZIP with a temporary database. External resources are offline. Enter a path such as /about/."],
+render:["Показать", "Көрсету", "Render"],
+enablePreview:["Для предпросмотра администратору нужен Docker и команда cleverdrop preview-enable", "Алдын ала қарау үшін әкімшіге Docker және cleverdrop preview-enable командасы қажет", "An administrator must install Docker and run cleverdrop preview-enable"],
+previewBusy:["Предпросмотр занят. Попробуйте через минуту.", "Алдын ала қарау бос емес. Бір минуттан кейін қайталаңыз.", "Preview is busy. Try again in a minute."],
+previewFailed:["Не удалось создать снимок. Проверьте путь, ZIP и доступную память.", "Сурет жасалмады. Жолды, ZIP пен жадты тексеріңіз.", "Snapshot failed. Check the path, ZIP and available memory."],
+customTask:["Своя задача", "Өз тапсырмам", "Custom task"],
+taskNew:["Создай сайт с нуля.", "Сайтты нөлден құр.", "Build a website from scratch."],
+taskDesign:["Обнови дизайн, сохранив функции.", "Функцияларды сақтап, дизайнды жаңарт.", "Redesign the site and preserve functionality."],
+taskFeature:["Добавь новую функцию.", "Жаңа функция қос.", "Add a feature."],
+taskMobile:["Адаптируй сайт для телефонов и планшетов.", "Сайтты телефондар мен планшеттерге бейімде.", "Adapt the website for phones and tablets."],
+taskFix:["Найди причину ошибки и исправь её.", "Қате себебін тауып, түзет.", "Diagnose and fix the issue."],
+taskSpeed:["Оптимизируй скорость загрузки страниц.", "Беттердің жүктелуін жылдамдат.", "Improve page load speed."],
+taskSEO:["Улучши SEO и метаданные страниц.", "SEO мен беттердің метадеректерін жақсарт.", "Improve SEO and page metadata."],
+taskSafety:["Проверь настройки безопасности проекта и предложи исправления.", "Жобаның қауіпсіздік баптауларын тексеріп, түзетулер ұсын.", "Review project security settings and suggest fixes."],
+
 releaseEight:['Ссылка разработчика ведёт на страницу CleverDrop.','Әзірлеуші сілтемесі CleverDrop бетіне апарады.','The developer link opens the CleverDrop page.'],
 releaseSix:['Исправлена проверка HTTPS при обновлении приложения и команд управления.','Қолданба мен басқару командаларын жаңартудағы HTTPS тексерісі түзетілді.','Fixed HTTPS verification when updating the app and CLI.'],
 releaseFive:['Проверка ZIP и PHP, предупреждения об удалении файлов и диагностика после публикации.','ZIP және PHP тексеру, жойылатын файлдар мен жариялау нәтижесі туралы ақпарат.','ZIP and PHP checks, deletion warnings and post-publish diagnostics.'],
@@ -208,7 +247,7 @@ function reset(){
 function fill(selector,list){
  $(selector).replaceChildren(...list.map(n=>new Option(n,n)))
 }
-async function sites(){
+async function sites(preferred){
  $('#health').hidden=true
  reset();current=null;$('#project').hidden=true
  $('#siteBox').hidden=$('#dbBox').hidden=true
@@ -235,6 +274,8 @@ async function sites(){
  fill('#owner',c.Users||[])
  $('#owner').value=c.User
  fill('#site',c.Sites)
+ $('#newSite').hidden=$('#settings').hidden=c.Demo
+ if(c.Sites.includes(preferred))$('#site').value=preferred
  fill('#db',c.Databases)
  $('#db').add(new Option(t('none'),''),0)
  if(!c.Sites.length){message(t(c.Users?.length>1?'pick':'noSites'));return}
@@ -364,9 +405,139 @@ async function check(data){
  $('#publishBoth').hidden=!digest.both||!visibleLines.length
  $('#publishBoth').disabled=!!r.lint?.Failed?.length
  $('#changes').open=false
- $('#review').hidden=false;$('#publish').disabled=!visibleLines.length||!!r.lint?.Failed?.length
+ $('#showPreview').hidden=!pending.file||$('#files').hidden;$('#review').hidden=false;$('#publish').disabled=!visibleLines.length||!!r.lint?.Failed?.length
  $('#review').scrollIntoView({block:'nearest'})
 }
+const buttonAction=(action,options={},site=$('#site').value)=>api('manage',{site},JSON.stringify({action,...options}))
+function receipt(r){
+ $('#receiptTitle').textContent=r.Domain
+ const results=$('#results')
+ results.replaceChildren()
+ for(const [items,ok] of [[r.Completed,true],[r.Failed,false]]){
+  for(const key of items||[]){
+   const node=document.createElement('p')
+   node.className=ok?'passed':'failed'
+   node.textContent=(ok?'✓ ':'⚠ ')+t(key)+(key==='bindDB'&&r.DB?' · '+r.DB:'')+(ok?'':' — '+t(key==='dnsCheck'?'dnsHelp':key==='cert'?'certHelp':'panelHelp'))
+   results.append(node)
+  }
+ }
+ const creds=[]
+ if(r.Password)creds.push('MariaDB · localhost\n'+r.Login+'\n'+r.Password)
+ if(r.AdminPassword)creds.push('WordPress · /wp-admin/\nwpadmin\n'+r.AdminPassword)
+ $('#secrets').textContent=creds.join('\n\n')
+ $('#secrets').hidden=$('#saveKeys').hidden=!creds.length
+ $('#receipt').showModal()
+}
+$('#receipt').onclose=()=>{$('#secrets').textContent=''}
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
+function changeSite(action,options={},site=$('#site').value){
+ return run(async()=>{
+  message(t('please')+'\n'+t(({redirect:'forceHTTPS',php:'changePHP',cache:'clearCache'})[action]||action),false,true)
+  const r=await buttonAction(action,options,site)
+  try{
+   if(r.Completed?.length && action!=='cache')await sites(site)
+  }finally{receipt(r)}
+ })
+}
+$('#newSite').onclick=()=>{
+ $('#createForm').reset()
+ $('#domainInput').setCustomValidity('')
+ $('#newOwner').textContent=t('domainName')+' · '+$('#user').textContent
+ $('#kind').onchange();$('#makeSSL').onchange()
+ $('#builder').showModal()
+}
+$('#kind').onchange=()=>{
+ const kind=$('#kind').value
+ $('#makeDB').disabled=['php','wp'].includes(kind)
+ $('#makeDB').checked=kind!=='html'
+ $('#emailBox').hidden=kind!=='wp'
+ $('#wpEmail').required=kind==='wp'
+}
+$('#makeSSL').onchange=()=>{$('#makeForce').disabled=!$('#makeSSL').checked}
+$('#domainInput').oninput=()=>$('#domainInput').setCustomValidity('')
+$('#createForm').onsubmit=e=>{
+ e.preventDefault()
+ const name=$('#domainInput').value.trim().toLowerCase()
+ if(name.length>253||!name.includes('.')||name.split('.').some(v=>!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(v))||Array.from($('#site').options).some(o=>o.value===name)){
+   $('#domainInput').setCustomValidity(t('invalidDomain'));$('#domainInput').reportValidity();return
+ }
+ if(!confirm(t('create')+' · '+$('#user').textContent+' · '+name+'?'))return
+ $('#builder').close()
+ changeSite('create',{kind:$('#kind').value,lang:document.documentElement.lang,email:$('#wpEmail').value,database:$('#makeDB').checked,ssl:$('#makeSSL').checked,force:$('#makeForce').checked},name)
+}
+function preferences(){
+ return run(async()=>{
+  const r=await buttonAction('settings')
+  $('#prefTitle').textContent=r.Domain
+  $('#checks').replaceChildren()
+  const mark=(label,ok)=>{
+   const node=document.createElement('span')
+   node.className=ok?'passed':'failed'
+   node.textContent=(ok?'✓ ':'• ')+label
+   $('#checks').append(node)
+  }
+  mark('DNS',r.DNS)
+  mark('HTTP '+(r.Health.HTTP||'—'),r.Health.HTTP>=200&&r.Health.HTTP<400)
+  mark('SSL',r.Health.TLS==='ok')
+  mark(current?.db||t('none'),!!current?.db)
+  $('#ipInfo').textContent=(r.IP?'IP · '+r.IP+'  ':'')+(!r.DNS?t('dnsHelp'):'')
+  $('#redirect').checked=r.Force
+  $('#redirect').disabled=!r.SSL
+  $('#certBtn').textContent=t(r.SSL?'renewSSL':'cert')
+  fill('#phpSelect',r.PHP||[])
+  $('#phpSelect').value=metadata.backend||''
+  $('#phpBtn').disabled=!r.PHP?.length
+  $('#settingsDB').hidden=$('#panelDB').hidden
+  $('#preferences').showModal()
+ })
+}
+$('#settings').onclick=preferences
+$('#retest').onclick=()=>{$('#preferences').close();preferences()}
+for(const [a,b] of [['settingsFiles','files'],['settingsDB','panelDB']]){
+ $('#'+a).onclick=()=>{$('#preferences').close();$('#'+b).click()}
+}
+function applySetting(action,opts={},detail=''){
+ if(!confirm(t(({redirect:'forceHTTPS',php:'changePHP',cache:'clearCache'})[action]||action)+' · '+$('#site').value+detail+'?'))return false
+ $('#preferences').close();changeSite(action,opts);return true
+}
+$('#certBtn').onclick=()=>applySetting('cert',{force:$('#redirect').checked})
+$('#redirect').onchange=e=>{
+ const force=e.target.checked
+ if(!applySetting('redirect',{force},' · '+(force?'ON':'OFF')))e.target.checked=!force
+}
+$('#phpBtn').onclick=()=>{const php=$('#phpSelect').value;if(php)applySetting('php',{php},' · '+php)}
+$('#purge').onclick=()=>applySetting('cache')
+$('#addDB').onclick=()=>applySetting('newDB',{},' · '+t('bindHint'))
+let shotURL
+function clearShot(){
+ if(shotURL)URL.revokeObjectURL(shotURL)
+ shotURL=null;$('#shot').removeAttribute('src')
+}
+$('#snapshot').onclose=clearShot
+function renderShot(){
+ run(async()=>{
+  if(!pending?.file)return
+  message(t('please')+'\n'+t('preview'),false,true)
+  const response=await fetch(url('preview',{path:$('#route').value,mobile:$('#device').value}),{method:'POST',headers:{'X-CleverDrop':'1'},body:pending.file})
+  if(!response.ok){
+   if(response.status===401)throw Error('401')
+   message(t(response.status===501?'enablePreview':response.status===429?'previewBusy':'previewFailed'),true)
+   return
+  }
+  shotURL=URL.createObjectURL(await response.blob())
+  $('#shot').src=shotURL
+  $('#snapshot').showModal()
+ })
+}
+$('#showPreview').onclick=()=>{$('#route').value='/';renderShot()}
+$('#renderForm').onsubmit=e=>{e.preventDefault();$('#snapshot').close();renderShot()}
+$('#task').onchange=()=>{$('#manualPrompt').hidden=true}
+function taskText(){
+ const task=$('#task').value
+ const stack=[current?.overview?.stack,metadata.backend,current?.db?'MariaDB':''].filter(Boolean).join(' · ')
+ return t('prompt').replace(/\n\n([^\n]+)$/,(_,last)=>'\n\n'+(stack?stack+'\n':'')+last)+(task?t(task)+' ':'')
+}
+
 $('#owner').onchange=()=>run(sites)
 $('#site').onchange=()=>run(load)
 $('#db').onchange=()=>run(async()=>{
@@ -374,7 +545,7 @@ $('#db').onchange=()=>run(async()=>{
  await api('bind',{db:$('#db').value},'');await load()
 })
 $('#copyPrompt').onclick=()=>run(async()=>{
- const text=t('prompt'),field=$('#manualPrompt')
+ const text=taskText(),field=$('#manualPrompt')
  try{
    await navigator.clipboard.writeText(text)
    field.hidden=true

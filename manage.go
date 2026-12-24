@@ -49,6 +49,14 @@ func versions(ctx context.Context) []string {
 	}
 	return slices.DeleteFunc(list, func(v string) bool { return !phpTemplate.MatchString(v) })
 }
+func forceStatus(ctx context.Context, p project) string {
+	b, e := output(exec.CommandContext(ctx, hbin+"list-web-domain", p.User, p.Domain, "json"), 128<<10)
+	var rows map[string]record
+	if e != nil || json.Unmarshal(b, &rows) != nil {
+		return ""
+	}
+	return rows[p.Domain].Force
+}
 func dnsOK(ctx context.Context, p project, row record) bool {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -57,7 +65,7 @@ func dnsOK(ctx context.Context, p project, row record) bool {
 		return false
 	}
 	for _, a := range ips {
-		if !a.IP.Equal(net.ParseIP(row.IP)) && !localIP(a.IP) {
+		if !a.IP.Equal(net.ParseIP(row.IP)) && !a.IP.Equal(net.ParseIP(row.IP6)) {
 			return false
 		}
 	}
@@ -69,11 +77,11 @@ type management struct {
 	Database, SSL, Force           bool
 }
 type receipt struct {
-	Domain, DB, Password, Login, AdminPassword string
-	Completed, Failed                          []string
-	PHP                                        []string
-	DNS, Force, SSL                            bool
-	Health                                     *siteHealth
+	IP, Domain, DB, Password, Login, AdminPassword string
+	Completed, Failed                              []string
+	PHP                                            []string
+	DNS, Force, SSL                                bool
+	Health                                         *siteHealth
 }
 
 func (r *receipt) step(name string, ok bool) bool {
@@ -92,10 +100,11 @@ func (r *receipt) addDB(ctx context.Context, p project) bool {
 	suffix := "cd" + token()[:7]
 	name := strings.ToLower(p.User + "_" + suffix)
 	pw := "Cd9" + token()[:24]
-	if !database.MatchString(name) || !r.step("newDB", panelRun(ctx, "add-database", p.User, suffix, suffix, pw, "mysql", "localhost", "utf8mb4")) {
-		if !database.MatchString(name) {
-			r.step("newDB", false)
-		}
+	if !database.MatchString(name) {
+		return r.step("newDB", false)
+	}
+	if !r.step("newDB", panelRun(ctx, "add-database", p.User, suffix, suffix, pw, "mysql", "localhost", "utf8mb4")) {
+
 		return false
 	}
 	r.Login = name
@@ -110,7 +119,18 @@ func (r *receipt) cert(ctx context.Context, p project, row record, force bool) {
 	if !r.step("dnsCheck", dnsOK(ctx, p, row)) {
 		return
 	}
-	if !r.step("cert", panelRun(ctx, "add-letsencrypt-domain", p.User, p.Domain)) {
+	args := []string{p.User, p.Domain}
+	// Do not silently narrow an existing certificate to its primary name.
+	if row.SSL == "yes" && row.Alias != "" {
+		for _, alias := range strings.Split(row.Alias, ",") {
+			if !validHost(alias) || !dnsOK(ctx, project{Domain: alias}, row) {
+				r.step("cert", false)
+				return
+			}
+		}
+		args = append(args, row.Alias)
+	}
+	if !r.step("cert", panelRun(ctx, "add-letsencrypt-domain", args...)) {
 		return
 	}
 	if force && row.Force != "yes" {
@@ -215,6 +235,13 @@ func manage(w http.ResponseWriter, req *http.Request, c catalog, p project) {
 			return
 		}
 		row, e := webRecord(p)
+		if _, err := os.Lstat(p.dir()); err == nil {
+			if os.Rename(p.dir(), p.dir()+".retired-"+token()) != nil {
+				r.step("domainCheck", false)
+				answer(w, r)
+				return
+			}
+		}
 		if e != nil || p.store("binding", nil) != nil {
 			r.step("domainCheck", false)
 			answer(w, r)
@@ -246,12 +273,15 @@ func manage(w http.ResponseWriter, req *http.Request, c catalog, p project) {
 		}
 		switch m.Action {
 		case "settings":
+			row.Force = forceStatus(ctx, p)
+			r.IP = row.IP
 			r.DNS = dnsOK(ctx, p, row)
 			r.PHP = versions(ctx)
 			r.SSL = row.SSL == "yes"
 			r.Force = row.Force == "yes"
 			r.Health = probeSite(p, "", invalid)
 		case "cert":
+			row.Force = forceStatus(ctx, p)
 			r.cert(ctx, p, row, m.Force)
 		case "redirect":
 			if row.SSL != "yes" {

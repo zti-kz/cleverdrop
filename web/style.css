@@ -142,3 +142,28 @@ footer a{color:inherit;text-decoration:none}
 .publishActions{display:flex;flex-wrap:wrap;gap:10px}
 #publishDB:not(:disabled){color:#ffcb89}
 .publishActions button:disabled{opacity:.5;cursor:not-allowed}
+
+.sitebar,.config .bar,#checks{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sitebar{margin-bottom:8px}
+.sitebar h1{margin:0}
+#newSite:before{content:'＋';color:var(--green);font-weight:bold;margin-right:6px}
+.config{color:#ddd;background:#292929;border:1px solid #555;border-radius:6px;width:min(510px,94vw);padding:22px;max-height:90dvh;box-shadow:0 12px 40px #0007}
+.config::backdrop{background:#0009}
+.config h2{font-size:17px;margin:0;color:white;overflow-wrap:anywhere}
+.config .bar{padding:12px 0;border-bottom:1px solid var(--line)}
+.config .bar:first-child{padding-top:0}
+.config p,.config form>label{display:block;margin:12px 0}
+.config p{color:#bbb;overflow-wrap:anywhere}
+.config input:not([type=checkbox]){font:inherit;min-width:0;width:100%;background:#212121;border:1px solid #555;border-radius:3px;padding:8px 10px}
+.config form>label>input:not([type=checkbox]),.config form>label>select{margin-top:6px}
+.config input[type=checkbox]{accent-color:var(--blue)}
+.config .bar select,.config .bar input{width:auto;flex:1}
+#checks{justify-content:flex-start;padding-top:16px}
+#checks span{background:#212121;padding:4px 9px;border-radius:4px}
+.config .passed{color:#72dbb5}
+.config .failed{color:#ffc081}
+#receipt pre{white-space:pre-wrap;background:#191919;overflow-wrap:anywhere;padding:14px}
+#snapshot{width:min(1420px,95vw)}
+#shot{display:block;max-width:100%;margin:10px auto}
+#task{width:calc(100% - 34px);margin:0 17px 10px}
+#showPreview{color:#89d5ff}

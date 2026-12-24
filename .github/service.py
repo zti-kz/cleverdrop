@@ -29,6 +29,26 @@ call("auth", b"", {"X-CD-User":"cdstudent","X-CD-Signature":sign.hexdigest()})
 assert call("sites")["Sites"] == ["lesson.test"]
 call("sites?owner=admin",code=403)
 assert not call("sites")["Users"]
+def manage(site, action, code=200, **opts):
+    return call("manage?site="+site,json.dumps(dict(action=action,**opts)).encode(),code=code)
+call("manage?site=lesson.test&owner=admin",b'{"action":"cache"}',code=403)
+call("manage?site=lesson.test",code=403)
+call("preview?site=unknown.test&path=/",b"",code=403)
+for bad in ["drop.test","lesson.test","../outside","bad-.test","panel.test:8083"]:
+    manage(bad,"create",403,kind="html")
+manage("unknown.test","cert",403)
+manage("lesson.test","php",403,php="default")
+settings=manage("lesson.test","settings")
+assert settings["PHP"]==["PHP-8_2"] and settings["Force"],settings
+made=manage("fresh.test","create",kind="php")
+assert not made["Failed"] and made["Login"]==made["DB"] and made["Password"],made["Failed"]
+assert call("metadata?site=fresh.test")["db"]==made["DB"]
+folder=Path("/home/cdstudent/web/fresh.test/public_html")
+assert (folder/"index.php").owner()=="cdstudent"
+assert made["Login"] in (folder/"database.php").read_text()
+assert manage("fresh.test","php",php="PHP-8_2")["Completed"]==["changePHP"]
+assert manage("fresh.test","cache")["Completed"]==["clearCache"]
+
 call("login",code=303)
 sign = hmac.new(key, (cookies["__Host-cdstate"]+".admin").encode(), hashlib.sha256)
 call("auth", b"", {"X-CD-User":"admin","X-CD-Signature":sign.hexdigest()})

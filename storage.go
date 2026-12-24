@@ -21,6 +21,7 @@ var domain = regexp.MustCompile("^[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]$")
 var database = regexp.MustCompile("^[a-zA-Z0-9_]{1,64}$")
 
 type record struct {
+	Alias, IP6                  string
 	Force                       string `json:"SSL_FORCE"`
 	Suspended, Type, Host, Role string
 	Backend, SSL, IP            string

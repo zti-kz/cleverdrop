@@ -25,6 +25,37 @@ test -x "/usr/bin/php$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
 fixture web-domain-errorlog 'PHP Warning: fixture'
 fixture web-domains '{"lesson.test":{"BACKEND":"'"$php_backend"'","SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/lesson.test/public_html/"}}'
 fixture databases '{"cdstudent_db":{"SUSPENDED":"no","HOST":"localhost","TYPE":"mysql"}}'
+fixture web-templates-backend '["PHP-8_2","default","other"]'
+fixture web-domain '{"lesson.test":{"SSL_FORCE":"yes","SSL":"yes"}}'
+sudo tee /usr/local/hestia/bin/v-add-web-domain >/dev/null <<'CMD'
+#!/bin/bash
+set -eu
+[[ "$1" == cdstudent && "$2" == fresh.test && "$5" == none ]]
+install -d -o cdstudent -g cdstudent -m 551 /home/cdstudent/web/fresh.test
+install -d -o cdstudent -g www-data -m 751 /home/cdstudent/web/fresh.test/public_html
+cat >/usr/local/hestia/bin/v-list-web-domains <<'SITES'
+#!/bin/bash
+echo '{"lesson.test":{"SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/lesson.test/public_html/"},"fresh.test":{"BACKEND":"PHP-8_2","SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/fresh.test/public_html/"}}'
+SITES
+CMD
+sudo tee /usr/local/hestia/bin/v-add-database >/dev/null <<'CMD'
+#!/bin/bash
+set -eu
+[[ "$1" == cdstudent && "$2" == "$3" && "$2" =~ ^cd[a-f0-9]+$ && "$6" == localhost ]]
+cat >/usr/local/hestia/bin/v-list-databases <<DB
+#!/bin/bash
+echo '{"cdstudent_db":{"SUSPENDED":"no","HOST":"localhost","TYPE":"mysql"},"cdstudent_$2":{"SUSPENDED":"no","HOST":"localhost","TYPE":"mysql"}}'
+DB
+CMD
+sudo tee /usr/local/hestia/bin/v-change-web-domain-backend-tpl >/dev/null <<'CMD'
+#!/bin/bash
+[[ "$*" == "cdstudent fresh.test PHP-8_2" ]]
+CMD
+sudo tee /usr/local/hestia/bin/v-purge-nginx-cache >/dev/null <<'CMD'
+#!/bin/bash
+[[ "$*" == "cdstudent fresh.test no" ]]
+CMD
+sudo chmod +x /usr/local/hestia/bin/v-{add-web-domain,add-database,change-web-domain-backend-tpl,purge-nginx-cache}
 sudo mariadb -e 'CREATE DATABASE cdstudent_db; CREATE TABLE cdstudent_db.lesson(id int); INSERT INTO cdstudent_db.lesson VALUES (1)'
 sudo install -m 644 deploy/*.service /etc/systemd/system/
 sudo systemctl daemon-reload
