@@ -9,6 +9,7 @@ import (
 )
 
 type dumpReview struct {
+	Rows       []rowDelta
 	Only, Both string
 	Changed    bool
 	Tables     []string
@@ -142,6 +143,7 @@ func compareDumps(before, after []byte) *dumpReview {
 	if len(r.Tables) > 12 {
 		r.Tables = r.Tables[:12]
 	}
+	r.Rows = rowChanges(r.Tables, a, b)
 	return r
 }
 

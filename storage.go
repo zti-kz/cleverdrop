@@ -33,6 +33,7 @@ type catalog struct {
 	Demo             bool
 	Users            []string
 	SwitchFiles      bool
+	PanelManage      string
 }
 type project struct {
 	User, Domain, DB string
@@ -60,9 +61,9 @@ func cli(kind, user string) (map[string]record, error) {
 }
 func inventory(user string, demo bool) (catalog, error) {
 	if demo {
-		return catalog{"student", []string{"portfolio.local"}, []string{}, true, nil, false}, nil
+		return catalog{"student", []string{"portfolio.local"}, []string{}, true, nil, false, ""}, nil
 	}
-	c := catalog{user, []string{}, []string{}, false, nil, false}
+	c := catalog{user, []string{}, []string{}, false, nil, false, ""}
 	if !account.MatchString(user) {
 		return c, invalid
 	}

@@ -66,6 +66,9 @@ func work(mode, dir string) error {
 	if e != nil || !info.IsDir() {
 		return invalid
 	}
+	if mode == "detect" {
+		return detectConfig(root, os.Stdout)
+	}
 	if strings.HasPrefix(mode, "lint-") {
 		return lintInput(strings.TrimPrefix(mode, "lint-"), os.Stdin, os.Stdout)
 	}

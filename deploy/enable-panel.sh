@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+host=$1
+admin=$2
+[[ $EUID == 0 && $host =~ ^[a-z0-9][a-z0-9.-]+\.[a-z0-9-]+$ && $admin =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]]
+p=/opt/cleverdrop-panel
+www=/usr/local/hestia/web/cleverdrop-admin
+if [[ -e $www/index.php ]]; then grep -Fq 'CleverDrop management.' "$www/index.php" || exit 1; fi
+install -d -m 755 "$p" "$www"
+printf '%s\n' "$host" > "$p/host"
+printf '%s\n' "$admin" > "$p/admin"
+install -m 755 deploy/panel-job.sh "$p/job"
+install -m 755 setup.sh "$p/setup"
+if [[ ! -f $p/request ]]; then install -o root -g hestiaweb -m 0620 /dev/null "$p/request"; fi
+sed -e "s/@HOST@/$host/g" -e "s/@ADMIN@/$admin/g" deploy/admin.php > "$p/page"
+install -m 640 -o root -g hestiaweb "$p/page" "$www/index.php"
+install -m 644 deploy/cleverdrop-panel.path /etc/systemd/system/
+install -m 644 deploy/panel.unit /etc/systemd/system/cleverdrop-panel.service
+systemctl daemon-reload
+systemctl enable cleverdrop-panel.path
+if ! systemctl is-active --quiet cleverdrop-panel.path; then systemctl start cleverdrop-panel.path; fi
+echo 'HestiaCP: /cleverdrop-admin/'

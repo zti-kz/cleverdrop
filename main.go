@@ -189,6 +189,9 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	if mode == "sites" {
 		c.Users = users
+		if !s.demo && actor == user && len(users) > 0 && os.Getenv("CD_PANEL") != "" {
+			c.PanelManage = "https://" + os.Getenv("CD_PANEL") + "/cleverdrop-admin/"
+		}
 		c.SwitchFiles = actor != user
 		answer(w, c)
 		return
@@ -244,10 +247,30 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		fail(500)
 		return
 	}
+	detected := ""
+	if mode == "identify" && post && !s.demo {
+		if db == "" {
+			if _, err := os.Stat(filepath.Join(p.dir(), "manual")); os.IsNotExist(err) {
+				detected = detectedDB(p, c)
+				if detected != "" {
+					if err = p.store("binding", []byte(detected)); err != nil {
+						fail(500)
+						return
+					}
+					db = detected
+				}
+			}
+		}
+		mode = "metadata"
+	}
 	if mode == "bind" && post {
 		db = q.Get("db")
 		if db != "" && !slices.Contains(c.Databases, db) {
 			fail(403)
+			return
+		}
+		if e = p.store("manual", []byte("yes")); e != nil {
+			fail(500)
 			return
 		}
 		if e = p.store("binding", []byte(db)); e != nil {
@@ -271,7 +294,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if mode == "metadata" {
-		meta := map[string]string{"db": db}
+		meta := map[string]string{"db": db, "detected": detected}
 		if !s.demo {
 			row, err := webRecord(p)
 			if err != nil {

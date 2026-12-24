@@ -41,8 +41,8 @@ case ${1:-install} in
     exec /usr/bin/docker build --pull -t cleverdrop-preview:1 /opt/cleverdrop/preview ;;
   version) cat /opt/cleverdrop/VERSION; exit ;;
   update) [[ -s $cfg/server ]] || fail 'CleverDrop configuration not found';;
-  install) ;;
-  *) fail 'Usage: cleverdrop [install|update|version|doctor|status|logs|preview-enable|ssh-check]' ;;
+  install|panel-install|panel-enable) ;;
+  *) fail 'Usage: cleverdrop [install|update|version|doctor|status|logs|preview-enable|ssh-check|panel-enable DOMAIN]' ;;
 esac
 [[ $EUID == 0 && -s /etc/hestiacp/hestia.conf ]] || fail 'Run as root on HestiaCP'
 command -v git >/dev/null || fail 'Install git first'
@@ -60,7 +60,15 @@ git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$repo"
 cd "$tmp/src"
 [[ $(cat VERSION) == "$tag" ]] || fail 'Release version mismatch'
 export GOMEMLIMIT=230MiB GOMAXPROCS=1 GOGC=40
-if [[ -e $cfg/server ]]; then
+if [[ ${1:-} == panel-enable ]]; then
+  [[ ! -e $cfg/server && -n ${2:-} ]] || fail 'Use update for existing installations or provide a free domain'
+  admin=${CD_ADMIN:-admin}
+  /usr/local/hestia/bin/v-list-user "$admin" json | python3 -c 'import sys,json; u=json.load(sys.stdin)[sys.argv[1]]; assert u["ROLE"]=="admin" and u["SUSPENDED"]=="no"' "$admin"
+  bash deploy/enable-panel.sh "$2" "$admin"
+elif [[ ${1:-} == panel-install ]]; then
+  [[ ! -e $cfg/server && ${CD_FRESH_ONLY:-} == 1 ]] || fail 'Requires panel bootstrap'
+  bash install.sh
+elif [[ -e $cfg/server ]]; then
   host=$(sed -n 's/^CD_HOST=//p' "$cfg/server")
   [[ $host =~ ^[a-z0-9][a-z0-9.-]+\.[a-z0-9-]+$ ]] || fail 'Invalid installed domain'
   if [[ -s $cfg/admin ]]; then export CD_ADMIN="$(cat "$cfg/admin")"; fi

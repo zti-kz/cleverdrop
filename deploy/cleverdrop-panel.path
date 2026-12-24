@@ -1,0 +1,7 @@
+[Unit]
+Description=CleverDrop panel request
+[Path]
+PathChanged=/opt/cleverdrop-panel/request
+Unit=cleverdrop-panel.service
+[Install]
+WantedBy=multi-user.target

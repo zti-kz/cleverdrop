@@ -167,3 +167,14 @@ footer a{color:inherit;text-decoration:none}
 #shot{display:block;max-width:100%;margin:10px auto}
 #task{width:calc(100% - 34px);margin:0 17px 10px}
 #showPreview{color:#89d5ff}
+
+#address{font:600 16px monospace;background:#202020;color:#83d6ff;padding:12px;border-left:3px solid var(--blue);user-select:all}
+#wizard{width:min(620px,94vw)}
+#briefText{width:100%;margin:15px 0;padding:14px;font:inherit;background:#202020;color:white;resize:vertical}
+#openWizard{color:#dac4ff}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.compare figure{margin:0}
+.compare figcaption{padding:12px 0;color:#ddd}
+.compare img{max-width:100%;display:block;margin:auto}
+#snapshot #shot{margin:auto}
+@media(max-width:700px){.compare{grid-template-columns:1fr}}

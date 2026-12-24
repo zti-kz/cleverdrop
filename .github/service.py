@@ -48,6 +48,38 @@ assert (folder/"index.php").owner()=="cdstudent"
 assert made["Login"] in (folder/"database.php").read_text()
 assert manage("fresh.test","php",php="PHP-8_2")["Completed"]==["changePHP"]
 assert manage("fresh.test","cache")["Completed"]==["clearCache"]
+# The fixture uses the current account, a local HTTP endpoint and a disposable MariaDB.
+assert manage("fresh.test","address")["IP"]=="192.0.2.4"
+envfile=Path("/home/cdstudent/web/lesson.test/public_html/.env")
+envfile.write_text("DB_DATABASE=cdstudent_db\nDB_PASSWORD=private\n")
+lookup=call("identify?site=lesson.test",b"")
+assert lookup["detected"]=="cdstudent_db" and "private" not in str(lookup)
+call("bind?site=lesson.test&db=",b"")
+assert not call("identify?site=lesson.test",b"")["db"]
+envfile.unlink()
+call("bind?site=fresh.test&db=cdstudent_db",b"")
+import threading
+from http.server import BaseHTTPRequestHandler,HTTPServer
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(500 if (folder/"index.html").exists() else 200)
+        self.end_headers()
+with HTTPServer(("127.0.0.1",80),Handler) as server:
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    orig=call("state?site=fresh.test")["rev"]
+    broken=io.BytesIO()
+    with zipfile.ZipFile(broken,"w") as z:
+        z.writestr("public_html/index.html","broken")
+        z.writestr("database.sql","CREATE TABLE lesson(id int); INSERT INTO lesson VALUES (5);")
+    params="?site=fresh.test&sql=yes&rev="+orig
+    result=call("check"+params,broken.getvalue())
+    assert result["fileDetails"]
+    outcome=call("publish"+params+"&digest="+result["digest"],broken.getvalue())
+    assert outcome["health"]["RolledBack"],outcome["health"]
+    assert (folder/"index.php").exists() and not (folder/"index.html").exists()
+    assert call("state?site=fresh.test")["rev"]==orig
+    server.shutdown()
+
 
 call("login",code=303)
 sign = hmac.new(key, (cookies["__Host-cdstate"]+".admin").encode(), hashlib.sha256)

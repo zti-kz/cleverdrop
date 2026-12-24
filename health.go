@@ -9,10 +9,11 @@ import (
 )
 
 type siteHealth struct {
-	HTTP   int
-	TLS    string
-	Errors []string
-	Logs   bool
+	RolledBack, RollbackFailed bool
+	HTTP                       int
+	TLS                        string
+	Errors                     []string
+	Logs                       bool
 }
 
 func localIP(ip net.IP) bool {
@@ -86,4 +87,19 @@ func probeSite(p project, before string, logErr error) *siteHealth {
 		}
 	}
 	return h
+}
+
+func failedRelease(base, after *siteHealth) bool {
+	if base == nil || after == nil || base.HTTP < 200 || base.HTTP >= 400 {
+		return false
+	}
+	if after.HTTP >= 500 && after.HTTP < 600 {
+		return true
+	}
+	for _, e := range after.Errors {
+		if e == "PHP Fatal error" || e == "PHP Parse error" || e == "Uncaught" {
+			return true
+		}
+	}
+	return false
 }

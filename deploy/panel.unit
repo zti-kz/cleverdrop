@@ -1,0 +1,9 @@
+[Unit]
+Description=CleverDrop fixed installation or update job
+After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=2
+[Service]
+Type=oneshot
+ExecStart=/opt/cleverdrop-panel/job
+TimeoutStartSec=20min

@@ -25,6 +25,7 @@ admin=${CD_ADMIN:-admin}
 v-list-user "$admin" json | python3 -c 'import sys,json; u=json.load(sys.stdin)[sys.argv[1]]; assert u["ROLE"]=="admin" and u["SUSPENDED"]=="no"' "$admin"
 [[ -z $owner || $owner == "$admin" ]] || fail "Domain belongs to $owner"
 dir="/home/$admin/web/$host"
+if [[ ${CD_FRESH_ONLY:-} == 1 && ( -n $owner || -e $dir || -L $dir ) ]];then fail 'Panel install requires a free domain';fi
 cfg=/etc/cleverdrop
 if [[ -e $cfg/server ]]; then
   grep -Fxq "CD_HOST=$host" "$cfg/server" || fail 'Existing installation uses a different domain'
@@ -114,6 +115,7 @@ printf '%s\n' "$admin" > "$cfg/admin"
 install -m 644 deploy/ssh_check.py /opt/cleverdrop/ssh_check.py
 install -m 755 setup.sh /usr/local/bin/cleverdrop
 install -m 644 VERSION /opt/cleverdrop/VERSION
+bash deploy/enable-panel.sh "$host" "$admin"
 install -d -m 755 /opt/cleverdrop/preview
 install -m 644 deploy/Dockerfile deploy/render.py /opt/cleverdrop/preview/
 if [[ -f /etc/nginx/conf.d/phpmyadmin.inc ]]; then

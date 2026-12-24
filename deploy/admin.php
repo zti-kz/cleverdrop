@@ -1,0 +1,52 @@
+<?php
+// CleverDrop management. The privileged job accepts no arguments from HTTP.
+header("Cache-Control: no-store");
+header("Referrer-Policy: same-origin");
+session_start();
+function denyCD() { http_response_code(403); exit; }
+if (empty($_SESSION["user"]) || empty($_SESSION["VERSION"])) {
+    $_SESSION["request_uri"]="/cleverdrop-admin/";
+    session_write_close();
+    header("Location: /login/",true,303);exit;
+}
+if (($_SESSION["userContext"]??"")!=="admin" || !empty($_SESSION["look"]) ||
+    $_SESSION["user"]!=="@ADMIN@" || empty($_SESSION["token"])) denyCD();
+session_write_close();
+$TAB="SERVER";
+require $_SERVER["DOCUMENT_ROOT"]."/inc/main.php";
+if (($read_only??true) || !empty($_SESSION["look"]) || ($_SESSION["userContext"]??"")!=="admin"
+    || ($_SESSION["user"]??"")!=="@ADMIN@") denyCD();
+$base="/opt/cleverdrop-panel/";
+$version=trim((string)@file_get_contents("/opt/cleverdrop/VERSION"));
+$job=trim((string)@file_get_contents($base."status"));
+if ($_SERVER["REQUEST_METHOD"]==="POST"){
+    if (!isset($_SESSION["cd_manage"]) || !is_string($_POST["cd_manage"]??null)
+        || !hash_equals($_SESSION["cd_manage"],$_POST["cd_manage"]) ||
+        !is_string($_POST["token"]??null) || !hash_equals($_SESSION["token"],$_POST["token"])
+        || ($_POST["confirm"]??"")!=="@HOST@" || $job==="running") denyCD();
+    unset($_SESSION["cd_manage"]);
+    if (@file_put_contents($base."request","start\n",LOCK_EX)===false){http_response_code(503);exit;}
+    session_write_close();
+    header("Location: /cleverdrop-admin/?started=1",true,303);exit;
+}
+if ($_SERVER["REQUEST_METHOD"]!=="GET") denyCD();
+$_SESSION["cd_manage"]??=bin2hex(random_bytes(24));
+$nonce=bin2hex(random_bytes(16));
+header("Content-Security-Policy: default-src 'none'; style-src 'nonce-$nonce'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+$busy=$job==="running" || isset($_GET["started"]);
+if ($busy) header("Refresh: 5; url=/cleverdrop-admin/");
+$labels=["done"=>"Операция завершена", "error"=>"Ошибка. Проверьте журнал cleverdrop-panel.service", "running"=>"Выполняется…"];
+?>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CleverDrop · HestiaCP</title>
+<style nonce="<?= $nonce ?>">body{background:#282828;color:#eee;font:15px/1.6 system-ui}main{max-width:510px;margin:12vh auto;padding:28px;background:#333;border-radius:6px}input,button{display:block;box-sizing:border-box;width:100%;margin:12px 0;padding:10px;color:#fff;background:#222;border:1px solid #666}button{background:#155f79;cursor:pointer}a{color:#8cd7ff}h1{font-size:22px}strong{overflow-wrap:anywhere}</style>
+<main><a href="/">← HestiaCP</a><h1>CleverDrop · <?= htmlspecialchars($version) ?></h1>
+<p><?= $busy?"Выполняется…":($labels[$job]??"") ?></p>
+<?php if(!$busy): ?>
+<p><?= $version?"Обновление до последнего релиза GitHub перезапустит CleverDrop. Дождитесь окончания публикаций.":"Установка выполняется на свободном домене. Настройте DNS и откройте порты 80 и 443." ?></p>
+<form method="post" action="/cleverdrop-admin/">
+<input type="hidden" name="token" value="<?= htmlspecialchars($_SESSION["token"],ENT_QUOTES) ?>">
+<input type="hidden" name="cd_manage" value="<?= htmlspecialchars($_SESSION["cd_manage"],ENT_QUOTES) ?>">
+<label>Для подтверждения введите <strong>@HOST@</strong><input required autocomplete="off" name="confirm"></label>
+<button><?= $version?"Обновить CleverDrop":"Установить CleverDrop" ?></button></form>
+<?php endif; if($version): ?><a href="https://@HOST@/">Открыть CleverDrop ↗</a><?php endif; ?></main></html>

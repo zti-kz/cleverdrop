@@ -24,7 +24,7 @@ jobs:
           cache: false
       - run: go test -race ./...
       - run: go vet ./...
-      - run: python3 .github/ssh_check.py
+      - run: python3 .github/ssh_check.py && php -l deploy/admin.php && python3 .github/panel.py && bash -n deploy/enable-panel.sh && bash -n deploy/panel-job.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22

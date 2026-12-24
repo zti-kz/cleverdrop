@@ -25,6 +25,7 @@ test -x "/usr/bin/php$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
 fixture web-domain-errorlog 'PHP Warning: fixture'
 fixture web-domains '{"lesson.test":{"BACKEND":"'"$php_backend"'","SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/lesson.test/public_html/"}}'
 fixture databases '{"cdstudent_db":{"SUSPENDED":"no","HOST":"localhost","TYPE":"mysql"}}'
+fixture user-ips $'10.0.0.1\tuser\tshared\thost\t192.0.2.4'
 fixture web-templates-backend '["PHP-8_2","default","other"]'
 fixture web-domain '{"lesson.test":{"SSL_FORCE":"yes","SSL":"yes"}}'
 sudo tee /usr/local/hestia/bin/v-add-web-domain >/dev/null <<'CMD'
@@ -36,7 +37,7 @@ install -d -o cdstudent -g www-data -m 751 /home/cdstudent/web/fresh.test/public
 php_backend=$(php -r 'echo "PHP-".PHP_MAJOR_VERSION."_".PHP_MINOR_VERSION;')
 cat >/usr/local/hestia/bin/v-list-web-domains <<SITES
 #!/bin/bash
-echo '{"lesson.test":{"BACKEND":"$php_backend","SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/lesson.test/public_html/"},"fresh.test":{"BACKEND":"PHP-8_2","SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/fresh.test/public_html/"}}'
+echo '{"lesson.test":{"BACKEND":"$php_backend","SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/lesson.test/public_html/"},"fresh.test":{"IP":"127.0.0.1","BACKEND":"PHP-8_2","SUSPENDED":"no","DOCUMENT_ROOT":"/home/cdstudent/web/fresh.test/public_html/"}}'
 SITES
 CMD
 sudo tee /usr/local/hestia/bin/v-add-database >/dev/null <<'CMD'

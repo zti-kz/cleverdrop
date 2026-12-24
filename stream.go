@@ -26,6 +26,7 @@ var dbError = errors.New("database unavailable")
 
 type manifest struct {
 	originalSQL []byte
+	Sizes       map[string]int64
 	Hashes      site
 	Size        int64
 	Prefix      string
@@ -43,6 +44,10 @@ func (m *manifest) add(n string, r io.Reader, out io.Writer) error {
 	if e != nil {
 		return e
 	}
+	if m.Sizes == nil {
+		m.Sizes = map[string]int64{}
+	}
+	m.Sizes[n] = written
 	m.Size += written
 	if m.Size > projectLimit {
 		return tooBig
@@ -197,6 +202,10 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		}
 		defer dispose(backup)
 	}
+	var baseline *siteHealth
+	if mode == "publish" && q.Get("version") == "" {
+		baseline = probeSite(p, "", invalid)
+	}
 	old, e := p.capture(backup, stage)
 	if e != nil {
 		report(e)
@@ -315,20 +324,39 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			return
 		}
 		before, logErr := errorTail(p)
+		rollback := errors.New("automatic rollback")
 		publish := func() error {
-			if onlyDB {
+			if !onlyDB {
+				if err := invoke(p, "write", file, io.Discard); err != nil {
+					return err
+				}
+			}
+			health = probeSite(p, before, logErr)
+			if !failedRelease(baseline, health) {
 				return nil
 			}
-			return invoke(p, "write", file, io.Discard)
+			time.Sleep(time.Second)
+			retry := probeSite(p, before, logErr)
+			if !failedRelease(baseline, retry) {
+				health = retry
+				return nil
+			}
+			// The MariaDB swap retains the original tables until this callback returns.
+			if !onlyDB {
+				if _, err := backup.Seek(0, 0); err != nil || invoke(p, "write", backup, io.Discard) != nil {
+					health.RollbackFailed = true
+				}
+			}
+			return rollback
 		}
 		if withDB && !bytes.Equal(old.Hashes[dumpName], next.Hashes[dumpName]) {
 			e = deployDatabase(p.DB, sql, publish)
-			if e != nil {
+			if e != nil && !errors.Is(e, rollback) {
 				log.Printf("database deploy %s %T", p.Domain, e)
 				fail(424)
 				return
 			}
-		} else if e = publish(); e != nil {
+		} else if e = publish(); e != nil && !errors.Is(e, rollback) {
 			report(e)
 			return
 		}
@@ -336,8 +364,10 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			os.Remove(filepath.Join(p.dir(), hist[len(hist)-1].ID+".zip"))
 			hist = hist[:len(hist)-1]
 		}
-		health = probeSite(p, before, logErr)
+		if errors.Is(e, rollback) {
+			health.RolledBack = !health.RollbackFailed
+		}
 		log.Print("published ", p.User, " ", p.Domain, " sql=", withDB)
 	}
-	answer(w, map[string]any{"diff": diff, "digest": digest, "sql": len(sql) > 0, "database": database, "review": info, "lint": lint, "health": health})
+	answer(w, map[string]any{"fileDetails": fileSummary(diff, old, next), "diff": diff, "digest": digest, "sql": len(sql) > 0, "database": database, "review": info, "lint": lint, "health": health})
 }

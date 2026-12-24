@@ -221,6 +221,11 @@ func manage(w http.ResponseWriter, req *http.Request, c catalog, p project) {
 	ctx, cancel := context.WithTimeout(req.Context(), 260*time.Second)
 	defer cancel()
 	r := receipt{Domain: p.Domain}
+	if m.Action == "address" {
+		r.IP = assignedIP(p.User)
+		answer(w, r)
+		return
+	}
 	if m.Action == "create" {
 		if !validHost(p.Domain) || slices.Contains(c.Sites, p.Domain) || !slices.Contains([]string{"blank", "html", "php", "wp"}, m.Kind) || m.Kind == "wp" && !emailPattern.MatchString(m.Email) {
 			reject()

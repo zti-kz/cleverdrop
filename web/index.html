@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg?v=9"><link rel="stylesheet" href="/style.css?v=21"></head>
+<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg?v=9"><link rel="stylesheet" href="/style.css?v=23"></head>
 <body><header><nav>
 <div class="brand"><img src="/logo.svg?v=9" width="34" height="34" alt="CleverDrop"><span aria-hidden="true">CleverDrop</span></div><span id="user"></span>
 <div class="tools"><button id="files" class="primary" hidden data-i="manager"></button><button id="updates" aria-haspopup="dialog" aria-controls="releases"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6m3-4v5l3 2"/></svg></button><select id="lang" aria-label="Language"><option>RU</option><option>KK</option><option>EN</option></select>
@@ -8,7 +8,9 @@
 </nav></header>
 <dialog id="releases" aria-labelledby="releaseTitle">
 <form method="dialog"><h2 id="releaseTitle" data-i="updates"></h2><button id="dismiss">×</button></form>
-<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v0.1.0-beta.16" target="_blank" rel="noopener">v0.1.0-beta.16</a> · <span data-i="installed"></span>
+<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v0.1.0-beta.22" target="_blank" rel="noopener">v0.1.0-beta.22</a> · <span data-i="installed"></span>
+<p data-i="releaseSuite"></p></article>
+<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v0.1.0-beta.16" target="_blank" rel="noopener">v0.1.0-beta.16</a>
 <p data-i="sshCheck"></p></article>
 <article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v0.1.0-beta.15" target="_blank" rel="noopener">v0.1.0-beta.15</a>
 <p data-i="suite"></p></article>
@@ -36,6 +38,7 @@
 <article><a href="https://github.com/zti-kz/cleverdrop/commit/8cc458a" target="_blank" rel="noopener">24.12.2026</a><p data-i="design"></p></article>
 <article><a href="https://github.com/zti-kz/cleverdrop/commit/59addc8" target="_blank" rel="noopener">23.12.2026</a><p data-i="integration"></p></article>
 <article><a href="https://github.com/zti-kz/cleverdrop/commit/09c8390" target="_blank" rel="noopener">23.12.2026</a><p data-i="start"></p></article>
+<a id="panelManage" data-i="panelManage" target="_blank" rel="noopener noreferrer" hidden></a><br>
 <a href="https://github.com/zti-kz/cleverdrop#установка-и-обновление" target="_blank" rel="noopener" data-i="installGuide"></a><br>
 <a href="https://github.com/zti-kz/cleverdrop/releases" target="_blank" rel="noopener" data-i="allReleases"></a>
 </dialog>
@@ -45,7 +48,7 @@
 <form id="createForm">
 <div class="bar"><h2 data-i="create"></h2><button type="button" data-close data-i="cancel"></button></div>
 <label><span id="newOwner"></span><input id="domainInput" placeholder="demo.example.kz" required maxlength="253" autocomplete="off"></label>
-<p data-i="dnsHelp"></p>
+<p id="address"></p><p data-i="dnsSet"></p>
 <label><span data-i="siteKind"></span><select id="kind"><option value="blank" data-i="blankSite"></option><option value="html">HTML + CSS + JS</option><option value="php">PHP + MySQL</option><option value="wp">WordPress</option></select></label>
 <label id="emailBox" hidden>WordPress · Email<input id="wpEmail" type="email" maxlength="254"></label>
 <label><input id="makeDB" type="checkbox" checked> <span data-i="newDB"></span></label>
@@ -71,13 +74,29 @@
 <div class="bar"><h2 data-i="preview"></h2><button data-close data-i="closeDialog"></button></div>
 <p data-i="previewNote"></p>
 <form id="renderForm" class="bar"><input id="route" value="/" aria-label="URL" maxlength="300" required><select id="device" aria-label="Viewport"><option value="no">1366 px</option><option value="yes">390 px</option></select><button data-i="render"></button></form>
-<img id="shot" alt="Preview"></dialog>
+<div class="compare"><figure><figcaption data-i="beforeShot"></figcaption><img id="oldShot" alt="Before"></figure><figure><figcaption data-i="afterShot"></figcaption><img id="shot" alt="After"></figure></div></dialog>
+<dialog id="wizard" class="config">
+<div class="bar"><h2 data-i="wizardName"></h2><button data-close data-i="closeDialog"></button></div>
+<form id="briefForm">
+<label><span data-i="projName"></span><input id="projectName" required maxlength="100"></label>
+<label><span data-i="projectType"></span><input id="projectType" list="types" required maxlength="150"></label>
+<datalist id="types"></datalist>
+<label><span data-i="sections"></span><input id="sections" required maxlength="600"></label>
+<label><span data-i="needDB"></span><select id="needDB"><option value="no" data-i="staticBrief"></option><option value="yes" data-i="withBase"></option></select></label>
+<label><span data-i="designBrief"></span><input id="designBrief" required maxlength="500"></label>
+<p id="platform"></p>
+<button class="primary" data-i="makeBrief"></button>
+</form>
+<div id="briefResult" hidden><textarea id="briefText" rows="15" aria-label="AI"></textarea>
+<div class="bar"><button id="editBrief" data-i="goBack"></button><button id="copyBrief" data-i="copyPrompt"></button></div>
+</div>
+</dialog>
 <main>
 <div id="welcome" hidden>
 <div class="identity"><img src="/logo.svg?v=9" width="82" alt=""><strong>CleverDrop</strong></div><div><h1>CleverDrop for HestiaCP</h1>
 <p data-i="hint"></p><a class="primary" href="/api/login" id="login" data-i="login"></a></div></div>
 <div id="dashboard" hidden>
-<div class="sitebar"><h1 data-i="projects"></h1><button id="newSite" data-i="create" hidden></button></div>
+<div class="sitebar"><h1 data-i="projects"></h1><div class="shortcuts"><button id="openWizard" data-i="wizardName"></button><button id="newSite" data-i="create" hidden></button></div></div>
 
 <section id="selectors">
 <label id="account" hidden><span data-i="account"></span><select id="owner"></select></label>
@@ -138,4 +157,4 @@
 <progress aria-labelledby="message" id="meter" max="100" hidden></progress>
 </aside>
 <footer><a href="https://hoster.zti.kz/cleverdrop.html" target="_blank" rel="noopener noreferrer">Institute of Intellectual Technologies</a></footer>
-<script src="/app.js?v=22"></script></body></html>
+<script src="/app.js?v=23"></script></body></html>

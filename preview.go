@@ -100,14 +100,31 @@ func preview(w http.ResponseWriter, r *http.Request, p project) {
 		return
 	}
 	defer dispose(f)
-	if _, e = io.Copy(f, http.MaxBytesReader(w, r.Body, wireLimit)); e != nil {
+	if r.URL.Query().Get("before") == "yes" {
+		old, err := p.capture(f, func(string) {})
+		if err != nil {
+			fail(502)
+			return
+		}
+		if revision(old.Hashes, p.DB) != r.URL.Query().Get("rev") {
+			fail(409)
+			return
+		}
+	} else if _, e = io.Copy(f, http.MaxBytesReader(w, r.Body, wireLimit)); e != nil {
 		fail(413)
 		return
 	}
-	_, sql, e := inspect(f, true, "")
+	_, sql, e := inspect(f, r.URL.Query().Get("before") != "yes", "")
 	if e != nil {
 		fail(400)
 		return
+	}
+	if len(sql) == 0 && p.DB != "" && r.URL.Query().Get("before") != "yes" {
+		sql, e = dump(p.DB)
+		if e != nil {
+			fail(424)
+			return
+		}
 	}
 	width := "1366"
 	if r.URL.Query().Get("mobile") == "yes" {
