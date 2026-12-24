@@ -22,7 +22,7 @@ type site map[string][]byte
 
 const dumpName = "database.sql"
 const note = "PROJECT.md"
-const instructions = "# CleverDrop for HestiaCP\nEdit public_html/ and return the full ZIP with this layout. Preserve configuration and database.sql unless explicitly requested. The SQL file is a full replacement, not a migration. Never include new credentials.\n"
+const instructions = "# CleverDrop for HestiaCP\nEdit public_html/ and/or database.sql as needed for the task. Database-only edits are allowed. Keep the complete dump, encoding, valid serialized string byte lengths and unrelated data intact. Preserve configuration and return the full ZIP with this layout. The SQL file is a full replacement, not a migration. Never include new credentials.\n"
 
 var invalid = errors.New("invalid project")
 

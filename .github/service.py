@@ -56,6 +56,15 @@ for broken in [False,True]:
 source = zipfile.ZipFile(io.BytesIO(call("export"+q)))
 assert set(source.namelist()) == {"PROJECT.md","database.sql","public_html/index.html","public_html/large.bin"}
 assert b"INSERT INTO" in source.read("database.sql")
+only_sql=io.BytesIO()
+with zipfile.ZipFile(only_sql,"w",zipfile.ZIP_DEFLATED) as z:
+    for name in source.namelist():
+        z.writestr(name,source.read(name)+(b"\n-- preview\n" if name=="database.sql" else b""))
+for flag in ["no","yes"]:
+    preview=call("check"+q+"&rev="+rev+"&sql="+flag,only_sql.getvalue())
+    assert preview["database"]["Changed"]
+    assert bool(preview["diff"].get("~"))==(flag=="yes")
+
 buf = io.BytesIO()
 with zipfile.ZipFile(buf,"w") as z:
     z.writestr("public_html/index.html", "new")

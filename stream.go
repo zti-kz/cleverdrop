@@ -25,9 +25,10 @@ var tooBig = errors.New("project limit")
 var dbError = errors.New("database unavailable")
 
 type manifest struct {
-	Hashes site
-	Size   int64
-	Prefix string
+	originalSQL []byte
+	Hashes      site
+	Size        int64
+	Prefix      string
 }
 
 func (m *manifest) add(n string, r io.Reader, out io.Writer) error {
@@ -163,6 +164,9 @@ func (p project) capture(archive *os.File, stage func(string)) (manifest, error)
 			m, _, e = inspect(archive, false, "")
 		}
 	}
+	if archive == nil {
+		m.originalSQL = sql
+	}
 	return m, e
 }
 func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stage func(string)) {
@@ -264,6 +268,10 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		return
 	}
 	info := reviewInfo(next.Hashes, next.Size, next.Prefix)
+	var database *dumpReview
+	if mode == "check" && p.DB != "" && len(sql) > 0 {
+		database = compareDumps(old.originalSQL, sql)
+	}
 	if withDB && (len(sql) == 0 || p.DB == "") {
 		fail(412)
 		return
@@ -315,5 +323,5 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		health = probeSite(p, before, logErr)
 		log.Print("published ", p.User, " ", p.Domain, " sql=", withDB)
 	}
-	answer(w, map[string]any{"diff": diff, "digest": digest, "sql": len(sql) > 0, "review": info, "lint": lint, "health": health})
+	answer(w, map[string]any{"diff": diff, "digest": digest, "sql": len(sql) > 0, "database": database, "review": info, "lint": lint, "health": health})
 }

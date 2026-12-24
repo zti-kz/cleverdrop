@@ -35,7 +35,15 @@ ai:['Обработайте с ИИ','ЖИ көмегімен өңдеңіз','E
 instructions:['Прикрепите ZIP к чату с ИИ, опишите изменения и скачайте готовый ZIP.','ZIP файлын ЖИ чатына тіркеңіз, өзгерістерді сипаттап, дайын ZIP файлын жүктеп алыңыз.','Attach the ZIP to your AI chat, describe your changes and download the updated ZIP.'],
 copyPrompt:['Скопировать запрос для ИИ','ЖИ сұрауын көшіру','Copy AI prompt'],
 copied:['Запрос скопирован. Вставьте его в чат и добавьте описание изменений.','Сұрау көшірілді. Чатқа қойып, өзгерістерді сипаттаңыз.','Prompt copied. Paste it into the chat and describe your changes.'],
-prompt:['Изучи PROJECT.md в архиве. Измени только нужные файлы в public_html. Сохрани структуру ZIP и оставь database.sql без изменений, если он есть. Верни готовый ZIP и кратко перечисли изменения. Моя задача: ','Архивтегі PROJECT.md файлын оқы. public_html ішіндегі қажетті файлдарды ғана өзгерт. ZIP құрылымын сақта. database.sql болса, оны өзгертпе. Дайын ZIP пен өзгерістер тізімін қайтар. Тапсырмам: ','Read PROJECT.md in the ZIP. Edit only the necessary files in public_html. Preserve the archive structure and leave database.sql unchanged if present. Return the updated ZIP and summarize the changes. My task: '],
+prompt:['Изучи PROJECT.md. Для моей задачи можно менять public_html/ и database.sql, в том числе только базу. Сохрани полный дамп, кодировку, корректную сериализацию, настройки и остальные данные. Верни полный ZIP с прежней структурой и перечисли изменения. Моя задача: ','PROJECT.md файлын оқы. Тапсырмаға сай public_html/ және database.sql файлдарын немесе тек дерекқорды өзгертуге болады. Толық дампты, кодтауды, дұрыс сериализацияны, баптаулар мен басқа деректерді сақта. Толық ZIP архивін бастапқы құрылымымен қайтар және өзгерістерді ата. Тапсырмам: ','Read PROJECT.md. Edit public_html/ and/or database.sql as needed, including database-only edits. Preserve the full dump, encoding, valid serialization, configuration and unrelated data. Return the complete ZIP with the original layout and list changes. My task: '],
+releaseNine:['Отдельный просмотр изменений базы и правки SQL с ИИ.','Дерекқор өзгерістерін бөлек көру және ЖИ арқылы SQL өңдеу.','Separate database preview and AI-assisted SQL edits.'],
+siteFilesLabel:['Файлы сайта','Сайт файлдары','Website files'],
+dumpDiff:['Дамп отличается от текущей базы','Дамп ағымдағы дерекқордан өзгеше','Dump differs from the current database'],
+dumpSame:['Дамп совпадает с текущей базой','Дамп ағымдағы дерекқормен сәйкес','Dump matches the current database'],
+insertDiff:['Различия в INSERT (до 12 таблиц)','INSERT айырмашылықтары (12 кестеге дейін)','INSERT differences (up to 12 tables)'],
+dbSkip:['База останется без изменений. Для замены отметьте пункт ниже.','Дерекқор өзгермейді. Ауыстыру үшін төмендегі тармақты белгілеңіз.','Database will stay unchanged. Tick the box below to replace it.'],
+dbReplace:['При публикации вся база будет заменена.','Жариялау кезінде дерекқор толық ауыстырылады.','Publishing will replace the entire database.'],
+videoRemoved:['Удалён виджет','Виджет жойылды','Widget removed'],
 updates:['Релизы CleverDrop','CleverDrop шығарылымдары','CleverDrop releases'],
 installed:['Установленная версия','Орнатылған нұсқа','Installed version'],
 latest:['Добавили FileGator и индикатор подготовки ZIP. Уведомления больше не сдвигают карточки.','FileGator және ZIP дайындау индикаторы қосылды. Хабарландырулар енді карталарды жылжытпайды.','Added FileGator access and ZIP progress. Notifications no longer move the cards.'],
@@ -288,9 +296,16 @@ function checklist(r){
  }
  const deleted=r.diff['−']||[]
  const count=k=>(r.diff[k]||[]).filter(n=>n!=='database.sql').length
- add([t('added')+' '+count('+'),t('modified')+' '+count('~'),t('removed')+' '+count('−')].join('  ·  '),'counts')
+ add([t('siteFilesLabel'),t('added')+' '+count('+'),t('modified')+' '+count('~'),t('removed')+' '+count('−')].join('  ·  '),'counts')
  const info=r.review||{}
- add([info.entry,r.sql?'database.sql':'',info.size?t('unpacked')+' '+(info.size/1048576).toFixed(2)+' MiB':''].filter(Boolean).join('  ·  '))
+ add([info.entry,r.sql&&!r.database?'database.sql':'',info.size?t('unpacked')+' '+(info.size/1048576).toFixed(2)+' MiB':''].filter(Boolean).join('  ·  '))
+ const db=r.database
+ if(db){
+   add(current.db+' · database.sql — '+t(db.Changed?'dumpDiff':'dumpSame'),'dbStatus')
+   if(db.Tables?.length)add(t('insertDiff')+' — '+db.Tables.join(', '))
+   for(const v of db.Videos||[])add(v.Table+' · widget_media_video · ID '+v.ID+' — '+(v.Removed?t('videoRemoved')+' '+v.Removed:t('modified')))
+   if(db.Changed)add(t($('#sql').checked?'dbReplace':'dbSkip'),'warning')
+ }
  if(info.prefix)add(t('nested')+' — '+info.prefix)
  const critical=deleted.filter(n=>/\/(\.env|\.htaccess|wp-config\.php|config\.php|composer\.json|index\.(php|html?))$/i.test(n))
  if(critical.length)add(t('important')+' — '+critical.slice(0,6).join(', '),'warning')
@@ -333,7 +348,9 @@ async function check(data){
  checklist(r)
  const lines=Object.entries(r.diff).flatMap(([s,a])=>a.map(n=>s+' '+n))
  $('#filename').textContent=pending.name+' → '+$('#site').value
- $('#review pre').textContent=lines.join('\n')||t('same')
+ const visibleLines=r.database?lines.filter(line=>line.slice(2)!=='database.sql'):lines
+ $('#review pre').hidden=!!r.database&& !visibleLines.length
+ $('#review pre').textContent=visibleLines.join('\n')||t('same')
  $('#sqlLabel').hidden=!r.sql||!current.db
  $('#changes').open=false
  $('#review').hidden=false;$('#publish').disabled=!lines.length||!!r.lint?.Failed?.length

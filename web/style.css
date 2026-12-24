@@ -136,3 +136,5 @@ footer a{color:inherit;text-decoration:none}
 #checklist .warning,#health.warning h2{color:#ffd08c}
 #checklist .failure{color:#ffaca4}
 #manualError{width:100%;height:105px;margin-top:10px}
+
+#checklist .dbStatus{border-top:1px solid #505050;padding-top:12px;margin-top:12px;color:#86d8ff;font-weight:600;overflow-wrap:anywhere}
