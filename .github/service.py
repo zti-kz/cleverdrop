@@ -73,8 +73,16 @@ def publish(params, data):
     r = call("check"+params, data)
     result=call("publish"+params+"&digest="+r["digest"], data)
     assert result["health"]["TLS"]=="unknown" # fixture has no vhost IP
-publish(q+"&sql=yes&rev="+rev, buf.getvalue())
 index = Path("/home/cdstudent/web/lesson.test/public_html/index.html")
+original=index.stat().st_ino
+preview=call("check"+q+"&rev="+rev,buf.getvalue())
+call("publish"+q+"&rev="+rev+"&sql=yes&scope=database&digest="+preview["database"]["Only"],buf.getvalue())
+assert index.read_text().strip()=="demo" and index.stat().st_ino==original
+state=call("state"+q)
+assert state["rev"]!=rev
+call("publish"+q+"&sql=yes&scope=database&rev="+state["rev"]+"&version="+state["history"][0]["ID"]+"&digest="+rev,b"")
+assert call("state"+q)["rev"]==rev
+publish(q+"&sql=yes&rev="+rev, buf.getvalue())
 assert index.read_text() == "new" and index.owner()=="cdstudent"
 state = call("state"+q)
 publish(q+"&sql=yes&rev="+state["rev"]+"&version="+state["history"][0]["ID"], b"")

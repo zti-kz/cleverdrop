@@ -11,8 +11,8 @@ const result=$('#checklist').items.map(x=>x.textContent).join(' ')
 for(const item of ['important','many','noLint','badPHP','folder/','index.html'])assert.ok(result.includes(item),item)
 for(const checked of [false,true]){
  current.db='demo'
- $('#sql').checked=checked
- checklist({diff:{},database:{Changed:true,Tables:['wp_options'],Videos:[{Table:'wp_options',ID:'53',Removed:'media_video-7'}]}})
+
+ checklist({diff:{},database:{Only:checked?'digest':'',Changed:true,Tables:['wp_options'],Videos:[{Table:'wp_options',ID:'53',Removed:'media_video-7'}]}})
  const preview=$('#checklist').items.map(x=>x.textContent).join(' ')
  for(const key of ['media_video-7','modified 0',checked?'dbReplace':'dbSkip'])assert.ok(preview.includes(key),preview)
 }

@@ -41,8 +41,14 @@ siteFilesLabel:['Файлы сайта','Сайт файлдары','Website fil
 dumpDiff:['Дамп отличается от текущей базы','Дамп ағымдағы дерекқордан өзгеше','Dump differs from the current database'],
 dumpSame:['Дамп совпадает с текущей базой','Дамп ағымдағы дерекқормен сәйкес','Dump matches the current database'],
 insertDiff:['Различия в INSERT (до 12 таблиц)','INSERT айырмашылықтары (12 кестеге дейін)','INSERT differences (up to 12 tables)'],
-dbSkip:['База останется без изменений. Для замены отметьте пункт ниже.','Дерекқор өзгермейді. Ауыстыру үшін төмендегі тармақты белгілеңіз.','Database will stay unchanged. Tick the box below to replace it.'],
-dbReplace:['При публикации вся база будет заменена.','Жариялау кезінде дерекқор толық ауыстырылады.','Publishing will replace the entire database.'],
+releaseTen:['Файлы и базу можно загрузить отдельно или вместе.','Файлдар мен дерекқорды бөлек немесе бірге жүктеуге болады.','Publish files and database separately or together.'],
+filesOnly:['Загрузить файлы','Файлдарды жүктеу','Upload files'],
+databaseOnly:['Загрузить базу данных','Дерекқорды жүктеу','Upload database'],
+both:['Загрузить всё','Барлығын жүктеу','Upload both'],
+keepFiles:['Файлы сайта не изменятся.','Сайт файлдары өзгермейді.','Site files will stay unchanged.'],
+keepDB:['База данных не изменится.','Дерекқор өзгермейді.','The database will stay unchanged.'],
+dbSkip:['Выберите соответствующую базу для импорта SQL.','SQL импорттау үшін тиісті дерекқорды таңдаңыз.','Select the matching database to import SQL.'],
+dbReplace:['При загрузке базы все её данные будут заменены.','Дерекқорды жүктегенде барлық деректер ауыстырылады.','Uploading the database replaces all its data.'],
 videoRemoved:['Удалён виджет','Виджет жойылды','Widget removed'],
 updates:['Релизы CleverDrop','CleverDrop шығарылымдары','CleverDrop releases'],
 installed:['Установленная версия','Орнатылған нұсқа','Installed version'],
@@ -187,7 +193,7 @@ async function run(fn){
    clearTimeout(waitTimer)
    if(working)message('')
  }catch(e){
-   $('#publish').disabled=true
+   $('#publish').disabled=$('#publishDB').disabled=$('#publishBoth').disabled=true
    if(e.message==='401'){
      document.body.classList.add('signed-out');$('#welcome').hidden=false
      $('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
@@ -196,7 +202,7 @@ async function run(fn){
  }finally{setBusy(false)}
 }
 function reset(){
- $('#review').hidden=true;$('#sql').checked=false;pending=null;digest=null
+ $('#review').hidden=true;pending=null;digest=null
 }
 function fill(selector,list){
  $(selector).replaceChildren(...list.map(n=>new Option(n,n)))
@@ -286,7 +292,7 @@ async function load(){
    row.append(b);$('#versions').append(row)
  }
 }
-function params(){return {rev:current.rev,version:pending.id||'',sql:$('#sql').checked?'yes':'no',digest:digest||''}}
+function params(){return {rev:current.rev,version:pending.id||'',sql:'no'}}
 function checklist(r){
  const box=$('#checklist')
  box.replaceChildren()
@@ -304,7 +310,7 @@ function checklist(r){
    add(current.db+' · database.sql — '+t(db.Changed?'dumpDiff':'dumpSame'),'dbStatus')
    if(db.Tables?.length)add(t('insertDiff')+' — '+db.Tables.join(', '))
    for(const v of db.Videos||[])add(v.Table+' · widget_media_video · ID '+v.ID+' — '+(v.Removed?t('videoRemoved')+' '+v.Removed:t('modified')))
-   if(db.Changed)add(t($('#sql').checked?'dbReplace':'dbSkip'),'warning')
+   if(db.Changed)add(t(db.Only?'dbReplace':'dbSkip'),'warning')
  }
  if(info.prefix)add(t('nested')+' — '+info.prefix)
  const critical=deleted.filter(n=>/\/(\.env|\.htaccess|wp-config\.php|config\.php|composer\.json|index\.(php|html?))$/i.test(n))
@@ -344,16 +350,20 @@ async function check(data){
  if(data){reset();pending=data}
  $('#publish').disabled=true
  const r=await api('check',params(),pending.file||'')
- digest=r.digest
+ digest={files:r.digest,database:r.database?.Only,both:r.database?.Both}
  checklist(r)
  const lines=Object.entries(r.diff).flatMap(([s,a])=>a.map(n=>s+' '+n))
  $('#filename').textContent=pending.name+' → '+$('#site').value
  const visibleLines=r.database?lines.filter(line=>line.slice(2)!=='database.sql'):lines
  $('#review pre').hidden=!!r.database&& !visibleLines.length
  $('#review pre').textContent=visibleLines.join('\n')||t('same')
- $('#sqlLabel').hidden=!r.sql||!current.db
+ if(r.sql&&!current.db)$('#review pre').textContent+='\n'+t('dbSkip')
+ $('#publishDB').hidden=!r.sql||!current.db
+ $('#publishDB').disabled=!digest.database
+ $('#publishBoth').hidden=!digest.both||!visibleLines.length
+ $('#publishBoth').disabled=!!r.lint?.Failed?.length
  $('#changes').open=false
- $('#review').hidden=false;$('#publish').disabled=!lines.length||!!r.lint?.Failed?.length
+ $('#review').hidden=false;$('#publish').disabled=!visibleLines.length||!!r.lint?.Failed?.length
  $('#review').scrollIntoView({block:'nearest'})
 }
 $('#owner').onchange=()=>run(sites)
@@ -381,11 +391,13 @@ $('#export').onclick=()=>run(async()=>{
  a.click();message(t('ready'));setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 })
 $('#cancel').onclick=reset
-$('#sql').onchange=()=>run(()=>check())
-$('#publish').onclick=()=>run(async()=>{
- if(!confirm(t('confirm')+' '+$('#site').value+'?'+($('#sql').checked?'\n'+t('confirmDB')+' '+current.db:'')))return
+function publishScope(scope){return run(async()=>{
+ if(!digest?.[scope])return
+ const files=scope!=='database',db=scope!=='files'
+ const question=[files?t('confirm')+' '+$('#site').value+'?':t('keepFiles'),db?t('confirmDB')+' '+current.db:t('keepDB')]
+ if(!confirm(question.join('\n')))return
  message(t('publishing'),false,true)
- const result=await api('publish',params(),pending.file||'')
+ const result=await api('publish',{...params(),scope,sql:db?'yes':'no',digest:digest[scope]},pending.file||'')
  try{await load()}catch(e){
    if(e.message==='401')throw e
    message(t('refreshFailed'),true)
@@ -393,6 +405,10 @@ $('#publish').onclick=()=>run(async()=>{
  if(result.health)showHealth(result.health)
  else if(working)message(t('done'))
 })
+}
+$('#publish').onclick=()=>publishScope('files')
+$('#publishDB').onclick=()=>publishScope('database')
+$('#publishBoth').onclick=()=>publishScope('both')
 $('#choose').onclick=()=>$('#file').click()
 function selectFile(files){
  run(async()=>{

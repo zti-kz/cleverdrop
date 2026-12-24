@@ -342,6 +342,20 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		fail(412)
 		return
 	}
+	var database *dumpReview
+	if mode == "check" && hasSQL && db != "" {
+		database = compareDumps(old[dumpName], next[dumpName])
+		if q.Get("version") == "" || withDB {
+			database.targets(old, next, db)
+		}
+	}
+	if q.Get("scope") == "database" {
+		if !withDB {
+			fail(412)
+			return
+		}
+		next = databaseOnly(old, next)
+	}
 	if !withDB {
 		delete(next, dumpName)
 		if db != "" {
@@ -366,7 +380,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		}
 		log.Print("published ", user, " ", name, " sql=", withDB)
 	}
-	answer(w, map[string]any{"diff": diff, "digest": digest, "sql": hasSQL, "review": reviewInfo(next, 0, "")})
+	answer(w, map[string]any{"diff": diff, "digest": digest, "database": database, "sql": hasSQL, "review": reviewInfo(next, 0, "")})
 }
 func frontend(api http.Handler, host string) http.Handler {
 	mux := http.NewServeMux()

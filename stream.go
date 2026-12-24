@@ -271,10 +271,21 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 	var database *dumpReview
 	if mode == "check" && p.DB != "" && len(sql) > 0 {
 		database = compareDumps(old.originalSQL, sql)
+		if q.Get("version") == "" || slices.ContainsFunc(hist, func(v version) bool { return v.ID == q.Get("version") && v.DB == p.DB }) {
+			database.targets(old.Hashes, next.Hashes, p.DB)
+		}
 	}
 	if withDB && (len(sql) == 0 || p.DB == "") {
 		fail(412)
 		return
+	}
+	onlyDB := q.Get("scope") == "database"
+	if onlyDB {
+		if !withDB {
+			fail(412)
+			return
+		}
+		next.Hashes = databaseOnly(old.Hashes, next.Hashes)
 	}
 	if !withDB {
 		delete(next.Hashes, dumpName)
@@ -304,7 +315,12 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			return
 		}
 		before, logErr := errorTail(p)
-		publish := func() error { return invoke(p, "write", file, io.Discard) }
+		publish := func() error {
+			if onlyDB {
+				return nil
+			}
+			return invoke(p, "write", file, io.Discard)
+		}
 		if withDB && !bytes.Equal(old.Hashes[dumpName], next.Hashes[dumpName]) {
 			e = deployDatabase(p.DB, sql, publish)
 			if e != nil {

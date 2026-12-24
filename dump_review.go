@@ -2,15 +2,17 @@ package main
 
 import (
 	"bytes"
+	"maps"
 	"regexp"
 	"sort"
 	"strings"
 )
 
 type dumpReview struct {
-	Changed bool
-	Tables  []string
-	Videos  []videoChange
+	Only, Both string
+	Changed    bool
+	Tables     []string
+	Videos     []videoChange
 }
 type videoChange struct{ Table, ID, Removed string }
 
@@ -141,4 +143,17 @@ func compareDumps(before, after []byte) *dumpReview {
 		r.Tables = r.Tables[:12]
 	}
 	return r
+}
+
+func databaseOnly(old, next site) site {
+	target := maps.Clone(old)
+	target[dumpName] = next[dumpName]
+	return target
+}
+
+func (r *dumpReview) targets(old, next site, db string) {
+	if r.Changed {
+		r.Only = revision(databaseOnly(old, next), db)
+		r.Both = revision(next, db)
+	}
 }
