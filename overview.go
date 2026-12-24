@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -37,12 +37,16 @@ func overview(h site) map[string]any {
 	}
 	return map[string]any{"stack": stack(h), "files": count}
 }
-func panelDB() string {
-	host, port, e := net.SplitHostPort(os.Getenv("CD_PANEL"))
-	if e != nil || !domain.MatchString(host) || port == "" {
+func databaseURL(db string) string {
+	alias := os.Getenv("CD_PMA_ALIAS")
+	if alias == "" {
+		alias = "phpmyadmin"
+	}
+	if strings.Trim(alias, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != "" || !database.MatchString(db) {
 		return ""
 	}
-	return "https://" + host + ":" + port + "/list/db/"
+	q := url.Values{"route": {"/database/structure"}, "db": {db}}
+	return "/" + alias + "/index.php?" + q.Encode()
 }
 func webRecord(p project) (record, error) {
 	all, e := cli("web-domains", p.User)

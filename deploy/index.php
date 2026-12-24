@@ -9,6 +9,7 @@ if (isset($_GET["files"])) {
     $active = !empty($_SESSION["look"]) ? $_SESSION["look"] : ($_SESSION["user"] ?? "");
     $actor = $_GET["actor"] ?? "";
     $site = "";
+    $db = "";
     if (isset($_GET["checked"])) {
         $ref = $_GET["checked"];
         $pending = is_string($ref) ? ($_SESSION["cd_dirs"][$ref] ?? null) : null;
@@ -18,8 +19,15 @@ if (isset($_GET["files"])) {
         }
         unset($_SESSION["cd_dirs"][$ref]);
         $site = $pending[1];
+        $db = $pending[3] ?? "";
     } elseif (isset($_GET["sig"])) {
         $site = $_GET["site"] ?? "";
+        $db = $_GET["database"] ?? "";
+        if (!is_string($db) || ($db !== "" && !preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $db))) {
+            http_response_code(403);
+            exit;
+        }
+        $suffix = $db === "" ? "" : ":" . $db;
         $expires = (int) ($_GET["expires"] ?? 0);
         $id = $_GET["id"] ?? "";
         $sig = $_GET["sig"];
@@ -29,9 +37,9 @@ if (isset($_GET["files"])) {
             && preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$/D', $expected)
             && preg_match('/^[0-9a-f]{64}$/D', $id)
             && $expires >= $now && $expires <= $now + 30
-            && hash_equals(hash_hmac("sha256", "files:$actor:$expected:$expires:$id:$site", '@KEY@'), $sig)
+            && hash_equals(hash_hmac("sha256", "files:$actor:$expected:$expires:$id:$site$suffix", '@KEY@'), $sig)
             && !isset($_SESSION["cd_used"][$id]) && !empty($_SESSION["VERSION"])
-            && !empty($_SESSION["token"]) && ($_SESSION["FILE_MANAGER"] ?? "") === "true"
+            && !empty($_SESSION["token"]) && ($db !== "" || ($_SESSION["FILE_MANAGER"] ?? "") === "true")
             && ($active === $expected || (($_SESSION["userContext"] ?? "") === "admin"
                 && ($_SESSION["user"] ?? "") === $actor
                 && ($expected !== ($_SESSION["ROOT_USER"] ?? "") || $expected === $actor)));
@@ -43,7 +51,7 @@ if (isset($_GET["files"])) {
         $_SESSION["cd_used"][$id] = $expires;
         if ($active !== $expected) {
             $_SESSION["cd_dirs"] = array_filter($_SESSION["cd_dirs"] ?? [], fn($v) => $v[2] >= $now);
-            $_SESSION["cd_dirs"][$id] = [$expected, $site, $expires];
+            $_SESSION["cd_dirs"][$id] = [$expected, $site, $expires, $db];
             $params = ["token" => $_SESSION["token"]];
             $route = "/logout/";
             if ($expected !== $actor) {
@@ -56,7 +64,7 @@ if (isset($_GET["files"])) {
             header("Referrer-Policy: same-origin");
             ?>
             <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="color-scheme" content="dark">
-            <title>FileGator · HestiaCP</title><p>Открываем файлы пользователя <?= htmlspecialchars($expected) ?>…</p>
+            <title>CleverDrop · HestiaCP</title><p>Открываем сеанс пользователя <?= htmlspecialchars($expected) ?>…</p>
             <script nonce="<?= $nonce ?>">
             history.replaceState(null,'','/cleverdrop/?files=<?= $expected ?>')
             fetch(<?= json_encode($route . "?" . http_build_query($params)) ?>,{redirect:'manual',cache:'no-store'})
@@ -73,12 +81,42 @@ if (isset($_GET["files"])) {
     if (!is_string($expected) || !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$/D', $expected)
         || empty($_SESSION["user"]) || empty($_SESSION["VERSION"]) || $active !== $expected
         || (!empty($_SESSION["look"]) && ($_SESSION["userContext"] ?? "") !== "admin")
-        || $protected || ($_SESSION["FILE_MANAGER"] ?? "") !== "true") {
+        || $protected || ($db === "" && ($_SESSION["FILE_MANAGER"] ?? "") !== "true")) {
         http_response_code(403);
         header("Content-Type: text/plain; charset=utf-8");
         exit("FileGator недоступен. Проверьте учётную запись и доступ к файлам в HestiaCP.");
     }
     session_write_close();
+    if ($db !== "") {
+        // Only use the native per-database link, issued inside the current panel session.
+        $nonce = bin2hex(random_bytes(16));
+        header("Content-Security-Policy: default-src 'none'; connect-src 'self'; frame-ancestors 'none'; script-src 'nonce-$nonce'; base-uri 'none'");
+        header("Referrer-Policy: same-origin");
+        ?>
+        <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="color-scheme" content="dark">
+        <title>phpMyAdmin</title><p>Открываем базу <?= $db ?>…</p>
+        <script nonce="<?= $nonce ?>">
+        history.replaceState(null,'','/cleverdrop/')
+        async function openDatabase(){
+          const res=await fetch('/list/db/',{redirect:'error',cache:'no-store'})
+          if(!res.ok)throw Error()
+          const page=new DOMParser().parseFromString(await res.text(),'text/html')
+          for(const a of page.querySelectorAll('a[href*="hestia-sso.php?"]')){
+            const link=new URL(a.getAttribute('href'),location.origin)
+            if(link.protocol!=='https:'||link.hostname!==location.hostname||
+              !/^\/[a-zA-Z0-9_-]+\/hestia-sso\.php$/.test(link.pathname))continue
+            const q=link.searchParams
+            if(q.get('database')!=='<?= $db ?>'||q.get('user')!=='<?= $expected ?>'||!q.get('hestia_token'))continue
+            location.replace('https://@HOST@'+link.pathname+link.search)
+            return
+          }
+          throw Error()
+        }
+        openDatabase().catch(()=>document.querySelector('p').textContent='HestiaCP не выдала ссылку входа для этой базы. Проверьте сеанс и настройки phpMyAdmin SSO.')
+        </script></html>
+        <?php
+        exit;
+    }
     if ($site === "") {
         header("Location: /fm/", true, 303);
         exit;

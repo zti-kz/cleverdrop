@@ -23,7 +23,7 @@ publishing:['Публикуем и проверяем сайт…','Сайтты
 refreshFailed:['Публикация завершена. Обновите страницу для получения актуальных данных.','Жарияланды. Бетті жаңартыңыз.','Published. Reload the page to refresh the project.'],
 releaseFour:['Сведения о сайте, быстрые действия и диагностика установки.','Сайт туралы ақпарат, жылдам әрекеттер және орнатуды тексеру.','Site details, shortcuts and installation checks.'],
 visit:['Открыть сайт ↗','Сайтты ашу ↗','Open site ↗'],
-panelDB:['Базы данных ↗','Дерекқорлар ↗','Databases ↗'],
+releaseSeven:['Открытие выбранной базы в phpMyAdmin и поддержка Nginx HestiaCP 1.10.11.','Таңдалған дерекқорды phpMyAdmin жүйесінде ашу және HestiaCP 1.10.11 Nginx қолдауы.','Open the selected database in phpMyAdmin with HestiaCP 1.10.11 Nginx support.'],
 errors:['Журнал ошибок','Қате журналы','Error log'],
 emptyLog:['Нет записей','Жазба жоқ','No entries'],
 fileCount:['Файлов','Файлдар','Files'],
@@ -202,16 +202,18 @@ async function sites(){
  const files=$('#files')
  files.hidden=c.Demo||!c.Sites.length
  files.title=(c.SwitchFiles?t('switchPanel'):t('manager'))+' · '+c.User
- files.onclick=()=>run(async()=>{
+ files.onclick=()=>openTool('files')
+ $('#panelDB').onclick=()=>openTool('database')
+ function openTool(tool){return run(async()=>{
    const tab=window.open('about:blank','_blank')
    if(!tab)throw Error('popup')
    tab.opener=null
    try{
-     const link=await api('files',{owner:c.User},'')
+     const link=await api(tool,{owner:c.User,db:tool==='database'?$('#db').value:''},'')
      tab.location.replace(link)
-     if(c.SwitchFiles)message(t('switchPanel')+' · '+c.User)
+     if(c.SwitchFiles&&link.startsWith('https://'))message(t('switchPanel')+' · '+c.User)
    }catch(e){tab.close();throw e}
- })
+ })}
  $('#user').textContent=c.Demo?t('demo'):c.User
  $('#account').hidden=!c.Users?.length
  fill('#owner',c.Users||[])
@@ -252,7 +254,11 @@ async function load(){
  if(!$('#files').hidden){
   $('#visit').href=(meta.ssl==='no'?'http://':'https://')+$('#site').value+'/'
   $('#visit').hidden=$('#errors').hidden=false
-  if(meta.panel){$('#panelDB').href=meta.panel;$('#panelDB').hidden=false}
+  if(meta.db){
+    $('#panelDB').textContent=meta.db+' ↗'
+    $('#panelDB').title='phpMyAdmin · '+meta.db
+    $('#panelDB').hidden=false
+  }
  }
  $('#db').value=meta.db
  $('#info').textContent=t('files')+(meta.db?' + '+meta.db:'')

@@ -56,6 +56,15 @@ with tempfile.TemporaryDirectory() as folder:
    opened=c.get(finish)
    assert opened.status==200 and b'/web/lesson.test/public_html' in opened.body and b'/changedir' in opened.body
    assert c.get(finish).status==403
+   exp=int(time.time())+25
+   job='d'*64
+   db=target+'_db'
+   sig=hmac.digest(b'fixture',f'files:admin:{target}:{exp}:{job}:lesson.test:{db}'.encode(),'sha256').hex()
+   address=f'{base}/cleverdrop/?files={target}&actor=admin&expires={exp}&id={job}&site=lesson.test&database={db}&sig={sig}'
+   assert c.get(address.replace(db,'other_db')).status==403
+   dbpage=c.get(address)
+   assert dbpage.status==200 and db.encode() in dbpage.body and b'hestia-sso.php' in dbpage.body
+   assert c.get(address).status==403
    print('SSO fixture OK',who)
  finally:proc.terminate();proc.wait()
 

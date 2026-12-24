@@ -17,6 +17,8 @@ case ${1:-install} in
     check 'CleverDrop configuration' test -s "$cfg/server"
     check 'SSO key' test -s "$cfg/key"
     check 'HestiaCP bridge' test -s /usr/local/hestia/web/cleverdrop/index.php
+    check 'phpMyAdmin Nginx include' test -s /etc/nginx/conf.d/phpmyadmin.inc
+    if [[ ! -s /usr/share/phpmyadmin/hestia-sso.php ]]; then echo 'INFO  phpMyAdmin uses standard login'; fi
     check 'CLI' test -x /usr/local/bin/cleverdrop
     check 'Web service' systemctl is-active --quiet cleverdrop
     check 'Agent service' systemctl is-active --quiet cleverdrop-agent

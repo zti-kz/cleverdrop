@@ -36,6 +36,8 @@ assert "cdstudent" in call("sites")["Users"]
 call("sites?owner=outsider",code=403)
 q = "?site=lesson.test&owner=cdstudent"
 call("bind"+q+"&db=cdstudent_db", b"")
+call("database"+q+"&db=other_db",b"",code=403)
+assert call("database"+q+"&db=cdstudent_db",b"")=="/phpmyadmin/index.php?db=cdstudent_db&route=%2Fdatabase%2Fstructure"
 rev = call("state"+q)["rev"]
 assert "PHP Warning" in call("logs"+q)["lines"]
 call("logs?site=other.test&owner=cdstudent",code=403)

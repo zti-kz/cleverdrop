@@ -166,7 +166,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		reportStage = func(stage string) { s.jobs.Store(key, stage) }
 	}
 	var users []string
-	if actor != user || mode == "sites" || mode == "files" {
+	if actor != user || mode == "sites" || mode == "files" || mode == "database" {
 		if s.demo && user != actor {
 			fail(403)
 			return
@@ -198,16 +198,31 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		fail(403)
 		return
 	}
-	if mode == "files" {
+	if mode == "files" || mode == "database" {
 		if !post || s.demo || os.Getenv("CD_PANEL") == "" || len(s.key) == 0 {
 			fail(403)
 			return
 		}
+		extra := ""
+		suffix := ""
+		if mode == "database" {
+			bound, err := (project{user, name, "", false}).binding()
+			if err != nil || bound == "" || bound != q.Get("db") || !slices.Contains(c.Databases, bound) || databaseURL(bound) == "" {
+				fail(403)
+				return
+			}
+			if _, err = os.Stat("/usr/share/phpmyadmin/hestia-sso.php"); err != nil {
+				answer(w, databaseURL(bound))
+				return
+			}
+			extra = ":" + bound
+			suffix = "&database=" + bound
+		}
 		expires := time.Now().Unix() + 30
 		id := token()
 		mac := hmac.New(sha256.New, s.key)
-		fmt.Fprintf(mac, "files:%s:%s:%d:%s:%s", actor, user, expires, id, name)
-		answer(w, fmt.Sprintf("https://%s/cleverdrop/?files=%s&actor=%s&expires=%d&id=%s&site=%s&sig=%x", os.Getenv("CD_PANEL"), user, actor, expires, id, name, mac.Sum(nil)))
+		fmt.Fprintf(mac, "files:%s:%s:%d:%s:%s", actor, user, expires, id, name+extra)
+		answer(w, fmt.Sprintf("https://%s/cleverdrop/?files=%s&actor=%s&expires=%d&id=%s&site=%s&sig=%x", os.Getenv("CD_PANEL"), user, actor, expires, id, name, mac.Sum(nil))+suffix)
 		return
 	}
 	p := project{user, name, "", s.demo}
@@ -257,7 +272,6 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			}
 			meta["ssl"] = row.SSL
 			meta["backend"] = row.Backend
-			meta["panel"] = panelDB()
 		}
 		answer(w, meta)
 		return

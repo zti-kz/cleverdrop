@@ -11,6 +11,9 @@ mariadb --no-defaults -uroot --socket=/run/mysqld/mysqld.sock -e 'SELECT VERSION
 panel=$(hostname -f)
 port=$(awk -F"'" '/^BACKEND_PORT=/{print $2}' /etc/hestiacp/hestia.conf)
 port=${port:-8083}
+pma=$(awk -F"'" '/^DB_PMA_ALIAS=/{print $2}' /etc/hestiacp/hestia.conf)
+pma=${pma:-phpmyadmin}
+[[ $pma =~ ^[a-zA-Z0-9_-]+$ ]] || fail 'Invalid phpMyAdmin alias'
 read -rp "CleverDrop domain [$panel]: " host
 host=${host:-$panel}
 for n in "$host" "$panel"; do [[ $n =~ ^[a-z0-9][a-z0-9.-]+\.[a-z0-9-]+$ ]] || fail 'Invalid FQDN'; done
@@ -64,7 +67,7 @@ install -d -m 700 "$cfg" /var/lib/cleverdrop
 install -d -m 755 /opt/cleverdrop "$H/web/cleverdrop"
 umask 077
 openssl rand -hex 32 > "$cfg/key"
-printf 'CD_HOST=%s\nCD_PANEL=%s:%s\n' "$host" "$panel" "$port" > "$cfg/server"
+printf 'CD_HOST=%s\nCD_PANEL=%s:%s\nCD_PMA_ALIAS=%s\n' "$host" "$panel" "$port" "$pma" > "$cfg/server"
 python3 - "$host" > "$tmp/index.php" <<'PYTHON'
 from pathlib import Path
 import sys
@@ -110,5 +113,10 @@ fi
 printf '%s\n' "$admin" > "$cfg/admin"
 install -m 755 setup.sh /usr/local/bin/cleverdrop
 install -m 644 VERSION /opt/cleverdrop/VERSION
+if [[ -f /etc/nginx/conf.d/phpmyadmin.inc ]]; then
+  code=$(curl --resolve "$host:443:$ip" --max-time 10 -sS -o /dev/null -w '%{http_code}' "https://$host/$pma/") || code=000
+  echo "phpMyAdmin HTTPS: $code"
+  if [[ ! -f /usr/share/phpmyadmin/hestia-sso.php ]]; then echo 'phpMyAdmin: standard login (SSO not installed)'; fi
+fi
 echo "CleverDrop $(cat VERSION) https://$host"
 
