@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s)
 const strings={
-releaseMenu:['Кнопка CleverDrop в верхнем меню HestiaCP. Исправлена сборка через systemd.','HestiaCP мәзіріне CleverDrop қосылды. Systemd арқылы құрастыру түзетілді.','CleverDrop in the HestiaCP toolbar and a fix for systemd update builds.'],
+adminUpdate:['Обновить CleverDrop','CleverDrop жаңарту','Update CleverDrop'],
+releaseMenu:['Кнопки обновления в CleverDrop и HestiaCP. Исправлена сборка через systemd.','HestiaCP мәзіріне CleverDrop қосылды. Systemd арқылы құрастыру түзетілді.','CleverDrop in the HestiaCP toolbar and a fix for systemd update builds.'],
 releaseEntry:['Исправлен переход в управление CleverDrop из закладки и по внешней ссылке.','Бетбелгі мен сыртқы сілтеме арқылы CleverDrop басқаруына кіру түзетілді.','Fixed access to CleverDrop management from bookmarks and external links.'],
 releaseSuite:["IP в настройках DNS, автоопределение базы, сравнение файлов и SQL, автоматический откат, мастер ТЗ, снимки до и после, установка и обновление через HestiaCP.", "DNS үшін IP, дерекқорды анықтау, файлдар мен SQL салыстыру, автоматты қалпына келтіру, ЖИ тапсырмасы, екі сурет және HestiaCP арқылы орнату мен жаңарту.", "DNS address, database detection, file and SQL comparisons, automatic rollback, AI brief wizard, before and after snapshots, installation and updates in HestiaCP."],
 wizardName:["Создать сайт с ИИ", "ЖИ арқылы сайт құру", "Create a site with AI"],
@@ -268,7 +269,7 @@ async function run(fn){
    $('#publish').disabled=$('#publishDB').disabled=$('#publishBoth').disabled=true
    if(e.message==='401'){
      document.body.classList.add('signed-out');$('#welcome').hidden=false
-     $('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
+     $('#adminUpdate').hidden=$('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
      message('')
    }else message(t(e.message),true)
  }finally{setBusy(false)}
@@ -285,6 +286,9 @@ async function sites(preferred){
  reset();current=null;$('#project').hidden=true
  $('#siteBox').hidden=$('#dbBox').hidden=true
  const c=await api('sites')
+ $('#adminUpdate').hidden=!c.PanelManage
+ if(c.PanelManage)$('#adminUpdate').href=c.PanelManage
+ else $('#adminUpdate').removeAttribute('href')
  $('#panelManage').hidden=!c.PanelManage
  if(c.PanelManage)$('#panelManage').href=c.PanelManage
  document.body.classList.remove('signed-out');$('#welcome').hidden=true;$('#dashboard').hidden=false

@@ -76,7 +76,7 @@ install -d -m 700 "$cfg" /var/lib/cleverdrop
 install -d -m 755 /opt/cleverdrop "$H/web/cleverdrop"
 umask 077
 openssl rand -hex 32 > "$cfg/key"
-printf 'CD_HOST=%s\nCD_PANEL=%s:%s\nCD_PMA_ALIAS=%s\n' "$host" "$panel" "$port" "$pma" > "$cfg/server"
+printf 'CD_HOST=%s\nCD_PANEL=%s:%s\nCD_PMA_ALIAS=%s\nCD_ADMIN=%s\n' "$host" "$panel" "$port" "$pma" "$admin" > "$cfg/server"
 python3 - "$host" > "$tmp/index.php" <<'PYTHON'
 from pathlib import Path
 import sys

@@ -12,6 +12,7 @@ sudo -u cdstudent truncate -s 75M /home/cdstudent/web/lesson.test/public_html/la
 echo demo | sudo -u cdstudent tee /home/cdstudent/web/lesson.test/public_html/index.html >/dev/null
 sudo install -d /etc/cleverdrop /usr/local/hestia/bin
 echo 'CD_HOST=drop.test
+CD_ADMIN=admin
 CD_PANEL=drop.test:8083' | sudo tee /etc/cleverdrop/server >/dev/null
 openssl rand -hex 32 | sudo tee /etc/cleverdrop/key >/dev/null
 fixture(){
