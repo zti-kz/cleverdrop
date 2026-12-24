@@ -1,5 +1,10 @@
 const $=s=>document.querySelector(s)
 const strings={
+releaseAccounts:['Быстрый выбор пользователя, поиск и запоминание выбора в текущей вкладке.','Пайдаланушыны таңдау, іздеу және осы қойындыда есте сақтау.','Account buttons, search and per-tab selection.'],
+accountsTitle:['Пользователи','Пайдаланушылар','Users'],
+findAccount:['Поиск по логину','Логин бойынша іздеу','Search by username'],
+noMatch:['Совпадений нет','Сәйкестік жоқ','No matches'],
+emptySites:['У этого пользователя пока нет доступных сайтов.','Бұл пайдаланушыда әзірше қолжетімді сайттар жоқ.','This user has no available sites yet.'],
 releaseActions:['Обновление из окна релизов и раздела обновлений HestiaCP без ввода домена.','Домен енгізбей, шығарылымдар терезесінен және HestiaCP жаңартуларынан жаңарту.','Update from Releases or HestiaCP Updates without typing the domain.'],
 adminUpdate:['Обновить CleverDrop','CleverDrop жаңарту','Update CleverDrop'],
 releaseMenu:['Кнопки обновления в CleverDrop и HestiaCP. Исправлена сборка через systemd.','HestiaCP мәзіріне CleverDrop қосылды. Systemd арқылы құрастыру түзетілді.','CleverDrop in the HestiaCP toolbar and a fix for systemd update builds.'],
@@ -140,7 +145,6 @@ popup:['Разрешите открытие новой вкладки для Fil
 title:['Создавай с ИИ. Публикуй в один клик.','ЖИ көмегімен жаса. Бір шерту арқылы жарияла.','Create with AI. Publish in one click. Controls lock during operations and notifications appear in the center.'],
 login:['Войти через HestiaCP','HestiaCP арқылы кіру','Sign in with HestiaCP'],
 hint:['Войдите с учётной записью панели управления.','Басқару тақтасындағы тіркелгіңізбен кіріңіз.','Sign in with your control panel account.'],
-pick:['Выберите пользователя, чтобы открыть его сайты.','Сайттарды көру үшін пайдаланушыны таңдаңыз.','Choose an account to view its sites.'],
 projects:['Мои сайты','Менің сайттарым','My sites'],
 account:['Пользователь','Пайдаланушы','Account'],
 download:['Скачайте архив','Жобаны жүктеп алу','Download the ZIP'],
@@ -280,12 +284,46 @@ function reset(){
 function fill(selector,list){
  $(selector).replaceChildren(...list.map(n=>new Option(n,n)))
 }
-async function sites(preferred){
+let signedInAs='',accountNames=[]
+const accountKey='cleverdrop.lastAccount'
+function accountButtons(){
+ const filter=$('#accountSearch').value.trim().toLowerCase()
+ const list=$('#accountList')
+ const names=accountNames.filter(n=>n.toLowerCase().includes(filter))
+ const buttons=names.map(n=>{
+  const b=document.createElement('button')
+  b.type='button'
+  b.textContent=n
+  b.setAttribute('aria-pressed',String(n===$('#owner').value))
+  b.onclick=()=>{
+   if(n!==$('#owner').value)run(()=>sites(undefined,n))
+  }
+  return b
+ })
+ list.replaceChildren(...buttons)
+ $('#noMatch').hidden=!!names.length
+}
+$('#accountSearch').placeholder=$('#accountSearch').ariaLabel=t('findAccount')
+$('#accountSearch').oninput=accountButtons
+$('#accountSearch').onkeydown=e=>{
+ if(e.key==='Enter'&&$('#accountList').childElementCount===1)$('#accountList').firstElementChild.click()
+}
+async function sites(preferred,target=$('#owner').value){
+ let c=await api('sites',{owner:target})
+ if(!target){
+  signedInAs=c.User
+  let last
+  try{last=JSON.parse(sessionStorage.getItem(accountKey))}catch{}
+  if(last?.actor===signedInAs&&c.Users?.includes(last.owner)&&last.owner!==signedInAs){
+   try{c=await api('sites',{owner:last.owner})}
+   catch(err){if(err.message!=='403')throw err}
+  }
+ }
+
  metadata={}
  $('#health').hidden=true
  reset();current=null;$('#project').hidden=true
  $('#siteBox').hidden=$('#dbBox').hidden=true
- const c=await api('sites')
  $('#adminUpdate').hidden=!c.PanelManage
  if(c.PanelManage)$('#adminUpdate').href=c.PanelManage
  else $('#adminUpdate').removeAttribute('href')
@@ -307,15 +345,23 @@ async function sites(preferred){
    }catch(e){tab.close();throw e}
  })}
  $('#user').textContent=c.Demo?t('demo'):c.User
- $('#account').hidden=!c.Users?.length
- fill('#owner',c.Users||[])
+ accountNames=(c.Users||[]).slice().sort((a,b)=>Number(b===c.User)-Number(a===c.User))
+ $('#account').hidden=accountNames.length<2
  $('#owner').value=c.User
+ $('#accountSearch').hidden=accountNames.length<=6
+ $('#accountSearch').value=''
+ accountButtons()
+ if(accountNames.length>1){
+   try{sessionStorage.setItem(accountKey,JSON.stringify({actor:signedInAs,owner:c.User}))}catch{}
+ }
  fill('#site',c.Sites)
  $('#newSite').hidden=$('#settings').hidden=c.Demo
  if(c.Sites.includes(preferred))$('#site').value=preferred
  fill('#db',c.Databases)
  $('#db').add(new Option(t('none'),''),0)
- if(!c.Sites.length){message(t(c.Users?.length>1?'pick':'noSites'));return}
+ $('#selectors').hidden=!c.Sites.length
+ $('#emptySites').hidden=!!c.Sites.length
+ if(!c.Sites.length)return
  $('#siteBox').hidden=$('#dbBox').hidden=$('#project').hidden=false
  await load()
 }
@@ -614,7 +660,6 @@ function taskText(){
  return t('prompt').replace(/\n\n([^\n]+)$/,(_,last)=>'\n\n'+(stack?stack+'\n':'')+last)+(task?t(task)+' ':'')
 }
 
-$('#owner').onchange=()=>run(sites)
 $('#site').onchange=()=>run(load)
 $('#db').onchange=()=>run(async()=>{
  reset();current=null
@@ -684,6 +729,7 @@ async function silentLogin(){
 }
 $('#logout').onclick=()=>run(async()=>{
  await api('logout',{},'')
+ sessionStorage.removeItem(accountKey)
  sessionStorage.signedOut='yes'
  location.reload()
 })
