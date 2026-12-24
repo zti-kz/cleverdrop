@@ -49,7 +49,7 @@ tag=$(git ls-remote --tags --refs "$repo" 'v*' | sed 's|.*refs/tags/||' |
   grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' | sort -V | tail -1)
 [[ -n $tag ]] || fail 'No CleverDrop release found'
 echo "CleverDrop $tag"
-git clone --quiet --depth 1 --branch "$tag" "$repo" "$tmp/src"
+git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$repo" "$tmp/src"
 cd "$tmp/src"
 [[ $(cat VERSION) == "$tag" ]] || fail 'Release version mismatch'
 export GOMEMLIMIT=230MiB GOMAXPROCS=1 GOGC=40

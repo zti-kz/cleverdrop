@@ -95,12 +95,20 @@ v-change-web-domain-proxy-tpl "$admin" "$host" cleverdrop
 nginx -t
 systemctl reload nginx
 ip=$(v-list-web-domains "$admin" json | python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]]["IP"])' "$host")
-curl --resolve "$host:443:$ip" -fsS "https://$host/" | grep -q 'CleverDrop for HestiaCP' || fail 'Verify proxy before clearing existing files'
+# Read the entire response before matching. An early grep exit breaks curl under pipefail.
+verify_proxy() {
+  local page="$tmp/proxy.html" version
+  version=$(cat VERSION) || return 1
+  curl --resolve "$host:443:$ip" --max-time 30 -fsS -o "$page" "https://$host/" || return 1
+  grep -Fq 'CleverDrop for HestiaCP' "$page" &&
+    grep -Fq ">$version</a> · <span data-i=\"installed\">" "$page"
+}
+verify_proxy || fail 'HTTPS verification failed. Check the domain, certificate and proxy response. CLI and VERSION were not updated.'
 if [[ -n $owner && -z ${update:-} ]]; then
   runuser -u "$admin" -- find "$dir/public_html" -xdev -mindepth 1 -delete
 fi
 printf '%s\n' "$admin" > "$cfg/admin"
-install -m 644 VERSION /opt/cleverdrop/VERSION
 install -m 755 setup.sh /usr/local/bin/cleverdrop
+install -m 644 VERSION /opt/cleverdrop/VERSION
 echo "CleverDrop $(cat VERSION) https://$host"
 
