@@ -62,10 +62,18 @@ $labels=["done"=>"Операция завершена", "error"=>"Ошибка. 
 ?>
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CleverDrop · HestiaCP</title>
-<style nonce="<?= $nonce ?>">body{background:#282828;color:#eee;font:15px/1.6 system-ui}main{max-width:510px;margin:12vh auto;padding:28px;background:#333;border-radius:6px}input,button{display:block;box-sizing:border-box;width:100%;margin:12px 0;padding:10px;color:#fff;background:#222;border:1px solid #666}button{background:#155f79;cursor:pointer}a{color:#8cd7ff}h1{font-size:22px}strong{overflow-wrap:anywhere}</style>
+<style nonce="<?= $nonce ?>">body{background:#282828;color:#eee;font:15px/1.6 system-ui}main{max-width:510px;margin:12vh auto;padding:28px;background:#333;border-radius:6px}input,button{display:block;box-sizing:border-box;width:100%;margin:12px 0;padding:10px;color:#fff;background:#222;border:1px solid #666}button{background:#155f79;cursor:pointer}a{color:#8cd7ff}h1{font-size:22px}strong{overflow-wrap:anywhere}
+.track{overflow:hidden;height:7px;border-radius:8px;background:#202020;margin:0 0 18px}
+.track::before{content:"";display:block;width:40%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#1daae2,#65e1c0);animation:slide 1.65s ease-in-out infinite alternate}
+@keyframes slide{from{transform:translateX(0)}to{transform:translateX(150%)}}
+@media(prefers-reduced-motion:reduce){.track::before{animation:none;width:100%}}
+</style>
 <main><a href="/">← HestiaCP</a><h1>CleverDrop · <?= htmlspecialchars($version) ?></h1>
-<p><?= $busy?"Выполняется…":($labels[$job]??"") ?></p>
-<?php if(!$busy): ?>
+<?php if($busy): ?>
+<p id="progressTitle" role="status"><?= $version?"Обновляем":"Устанавливаем" ?> CleverDrop. Пожалуйста, подождите…</p>
+<div class="track" role="progressbar" aria-labelledby="progressTitle"></div>
+<?php else: ?>
+<p><?= $labels[$job]??"" ?></p>
 <p><?= $version?"Обновление до последнего релиза GitHub перезапустит CleverDrop. Дождитесь окончания публикаций.":"Установка выполняется на свободном домене. Настройте DNS и откройте порты 80 и 443." ?></p>
 <form method="post" action="/cleverdrop-admin/">
 <input type="hidden" name="token" value="<?= htmlspecialchars($_SESSION["token"],ENT_QUOTES) ?>">

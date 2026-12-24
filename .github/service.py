@@ -28,7 +28,7 @@ sign = hmac.new(key, (cookies["__Host-cdstate"]+".cdstudent").encode(), hashlib.
 call("auth", b"", {"X-CD-User":"cdstudent","X-CD-Signature":sign.hexdigest()})
 assert call("sites")["Sites"] == ["lesson.test"]
 call("sites?owner=admin",code=403)
-assert not call("sites")["Users"]
+assert not call("sites")["Users"] and "SiteIndex" not in call("sites")
 assert not call("sites")["PanelManage"]
 def manage(site, action, code=200, **opts):
     return call("manage?site="+site,json.dumps(dict(action=action,**opts)).encode(),code=code)
@@ -86,8 +86,12 @@ call("login",code=303)
 sign = hmac.new(key, (cookies["__Host-cdstate"]+".admin").encode(), hashlib.sha256)
 call("auth", b"", {"X-CD-User":"admin","X-CD-Signature":sign.hexdigest()})
 assert "cdstudent" in call("sites")["Users"]
+assert call("sites")["SiteIndex"]["cdstudent"]==["lesson.test"]
 assert call("sites")["PanelManage"]=="https://drop.test:8083/cleverdrop-admin/"
-assert not call("sites?owner=cdstudent")["PanelManage"]
+switched=call("sites?owner=cdstudent")
+assert "SiteIndex" not in switched
+assert not switched["PanelManage"] and not switched["Users"] and switched["SwitchFiles"]
+assert "cdstudent" in call("sites")["Users"]
 call("sites?owner=outsider",code=403)
 q = "?site=lesson.test&owner=cdstudent"
 call("bind"+q+"&db=cdstudent_db", b"")

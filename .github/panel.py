@@ -42,6 +42,11 @@ with tempfile.TemporaryDirectory() as folder:
             assert 'location.replace' in external.text and '<form' not in external.text
             page=send('/admin.php?panel=1',cookie,ref=f'http://127.0.0.1:{port}/cleverdrop-admin/')
             assert page.status==200,page.text
+            (d/'status').write_text('running')
+            busy=send('/admin.php',cookie,ref=f'http://127.0.0.1:{port}/')
+            assert 'role="progressbar"' in busy.text and '<form' not in busy.text
+            (d/'status').write_text('done')
+            assert 'role="progressbar"' not in page.text
             assert 'name="confirm"' not in page.text
             form=dict(token='test',cd_manage=re.search('name="cd_manage" value="([^"]+)"',page.text)[1])
             assert send('/admin.php',cookie,{**form,'token':'invalid'}).status==403

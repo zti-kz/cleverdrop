@@ -34,6 +34,7 @@ type catalog struct {
 	Users            []string
 	SwitchFiles      bool
 	PanelManage      string
+	SiteIndex        map[string][]string `json:"SiteIndex,omitempty"`
 }
 type project struct {
 	User, Domain, DB string
@@ -61,9 +62,9 @@ func cli(kind, user string) (map[string]record, error) {
 }
 func inventory(user string, demo bool) (catalog, error) {
 	if demo {
-		return catalog{"student", []string{"portfolio.local"}, []string{}, true, nil, false, ""}, nil
+		return catalog{"student", []string{"portfolio.local"}, []string{}, true, nil, false, "", nil}, nil
 	}
-	c := catalog{user, []string{}, []string{}, false, nil, false, ""}
+	c := catalog{user, []string{}, []string{}, false, nil, false, "", nil}
 	if !account.MatchString(user) {
 		return c, invalid
 	}
@@ -80,7 +81,7 @@ func inventory(user string, demo bool) (catalog, error) {
 		return c, e
 	}
 	for n, r := range sites {
-		if domain.MatchString(n) && n != os.Getenv("CD_HOST") && r.Suspended == "no" && filepath.Clean(r.Root) == "/home/"+user+"/web/"+n+"/public_html" {
+		if availableSite(user, n, r.Suspended, r.Root) {
 			c.Sites = append(c.Sites, n)
 		}
 	}

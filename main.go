@@ -188,7 +188,12 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if mode == "sites" {
-		c.Users = users
+		if actor == user {
+			c.Users = users
+			if len(users) > 0 {
+				c.SiteIndex = adminIndex(c)
+			}
+		}
 		if !s.demo && actor == user && actor == os.Getenv("CD_ADMIN") && len(users) > 0 && os.Getenv("CD_PANEL") != "" {
 			c.PanelManage = "https://" + os.Getenv("CD_PANEL") + "/cleverdrop-admin/"
 		}

@@ -1,8 +1,11 @@
 const $=s=>document.querySelector(s)
 const strings={
+releaseCrown:['Поиск по доменам, возврат по короне и анимация обновления.','Тәж арқылы әкімші панеліне оралу және жаңарту анимациясы.','Crown shortcut to return to the admin dashboard and animated update progress.'],
+returnAdmin:['Вернуться в панель администратора','Әкімші панеліне оралу','Return to admin dashboard'],
 releaseAccounts:['Быстрый выбор пользователя, поиск и запоминание выбора в текущей вкладке.','Пайдаланушыны таңдау, іздеу және осы қойындыда есте сақтау.','Account buttons, search and per-tab selection.'],
 accountsTitle:['Пользователи','Пайдаланушылар','Users'],
-findAccount:['Поиск по логину','Логин бойынша іздеу','Search by username'],
+findAccount:['Поиск по логину или домену','Логин немесе домен бойынша іздеу','Search by username or domain'],
+noDomains:['Нет сайтов','Сайт жоқ','No sites'],
 noMatch:['Совпадений нет','Сәйкестік жоқ','No matches'],
 emptySites:['У этого пользователя пока нет доступных сайтов.','Бұл пайдаланушыда әзірше қолжетімді сайттар жоқ.','This user has no available sites yet.'],
 releaseActions:['Обновление из окна релизов и раздела обновлений HestiaCP без ввода домена.','Домен енгізбей, шығарылымдар терезесінен және HestiaCP жаңартуларынан жаңарту.','Update from Releases or HestiaCP Updates without typing the domain.'],
@@ -273,7 +276,7 @@ async function run(fn){
    $('#publish').disabled=$('#publishDB').disabled=$('#publishBoth').disabled=true
    if(e.message==='401'){
      document.body.classList.add('signed-out');$('#welcome').hidden=false
-     $('#adminUpdate').hidden=$('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
+     $('#returnAdmin').hidden=$('#adminUpdate').hidden=$('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
      message('')
    }else message(t(e.message),true)
  }finally{setBusy(false)}
@@ -286,27 +289,50 @@ function fill(selector,list){
 }
 let signedInAs='',accountNames=[]
 const accountKey='cleverdrop.lastAccount'
+let siteIndex={}
 function accountButtons(){
  const filter=$('#accountSearch').value.trim().toLowerCase()
  const list=$('#accountList')
- const names=accountNames.filter(n=>n.toLowerCase().includes(filter))
- const buttons=names.map(n=>{
+ const cards=[]
+ for(const n of accountNames){
+  const domains=Array.isArray(siteIndex[n])?siteIndex[n]:[]
+  const byName=n.toLowerCase().includes(filter)
+  const matches=byName?domains:domains.filter(d=>d.includes(filter))
+  if(!byName&&!matches.length)continue
+  const card=document.createElement('div')
+  card.className='userCard'
   const b=document.createElement('button')
   b.type='button'
   b.textContent=n
   b.setAttribute('aria-pressed',String(n===$('#owner').value))
   b.onclick=()=>{
-   if(n!==$('#owner').value)run(()=>sites(undefined,n))
+   if(n!==$('#owner').value)run(()=>sites(matches.length===1?matches[0]:undefined,n))
   }
-  return b
- })
- list.replaceChildren(...buttons)
- $('#noMatch').hidden=!!names.length
+  card.append(b)
+  for(const d of matches){
+   const button=document.createElement('button')
+   button.className='accountDomain'
+   button.type='button'
+   button.textContent=d
+   button.onclick=()=>run(()=>sites(d,n))
+   card.append(button)
+  }
+  if(!domains.length){
+   const empty=document.createElement('small')
+   empty.textContent=t('noDomains')
+   card.append(empty)
+  }
+  cards.push(card)
+ }
+ list.replaceChildren(...cards)
+ $('#noMatch').hidden=!!cards.length
 }
+$('#returnAdmin').title=$('#returnAdmin').ariaLabel=t('returnAdmin')
+$('#returnAdmin').onclick=()=>run(()=>sites(undefined,signedInAs))
 $('#accountSearch').placeholder=$('#accountSearch').ariaLabel=t('findAccount')
 $('#accountSearch').oninput=accountButtons
 $('#accountSearch').onkeydown=e=>{
- if(e.key==='Enter'&&$('#accountList').childElementCount===1)$('#accountList').firstElementChild.click()
+ if(e.key==='Enter'&&$('#accountList').childElementCount===1)($('#accountList').querySelectorAll('.accountDomain').length===1?$('#accountList').querySelector('.accountDomain'):$('#accountList').querySelector('button')).click()
 }
 async function sites(preferred,target=$('#owner').value){
  let c=await api('sites',{owner:target})
@@ -315,7 +341,7 @@ async function sites(preferred,target=$('#owner').value){
   let last
   try{last=JSON.parse(sessionStorage.getItem(accountKey))}catch{}
   if(last?.actor===signedInAs&&c.Users?.includes(last.owner)&&last.owner!==signedInAs){
-   try{c=await api('sites',{owner:last.owner})}
+   try{c=await api('sites',{owner:last.owner});if(c.Sites.includes(last.site))preferred=last.site}
    catch(err){if(err.message!=='403')throw err}
   }
  }
@@ -345,14 +371,16 @@ async function sites(preferred,target=$('#owner').value){
    }catch(e){tab.close();throw e}
  })}
  $('#user').textContent=c.Demo?t('demo'):c.User
- accountNames=(c.Users||[]).slice().sort((a,b)=>Number(b===c.User)-Number(a===c.User))
+ const switched=!!c.SwitchFiles&&signedInAs!==c.User
+ $('#returnAdmin').hidden=!switched
+ accountNames=(switched?[]:c.Users||[]).slice().sort((a,b)=>Number(b===c.User)-Number(a===c.User))
  $('#account').hidden=accountNames.length<2
  $('#owner').value=c.User
- $('#accountSearch').hidden=accountNames.length<=6
- $('#accountSearch').value=''
+ siteIndex=switched?{}:(c.SiteIndex||{})
+ $('#accountSearch').hidden=accountNames.length<2
  accountButtons()
- if(accountNames.length>1){
-   try{sessionStorage.setItem(accountKey,JSON.stringify({actor:signedInAs,owner:c.User}))}catch{}
+ if(switched||accountNames.length>1){
+   try{sessionStorage.setItem(accountKey,JSON.stringify({actor:signedInAs,owner:c.User,site:preferred}))}catch{}
  }
  fill('#site',c.Sites)
  $('#newSite').hidden=$('#settings').hidden=c.Demo
@@ -660,7 +688,12 @@ function taskText(){
  return t('prompt').replace(/\n\n([^\n]+)$/,(_,last)=>'\n\n'+(stack?stack+'\n':'')+last)+(task?t(task)+' ':'')
 }
 
-$('#site').onchange=()=>run(load)
+$('#site').onchange=()=>run(async()=>{
+ if(!$('#returnAdmin').hidden){
+  try{sessionStorage.setItem(accountKey,JSON.stringify({actor:signedInAs,owner:$('#owner').value,site:$('#site').value}))}catch{}
+ }
+ await load()
+})
 $('#db').onchange=()=>run(async()=>{
  reset();current=null
  await api('bind',{db:$('#db').value},'');await load()

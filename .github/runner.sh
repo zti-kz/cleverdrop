@@ -20,6 +20,9 @@ fixture(){
   sudo chmod +x "/usr/local/hestia/bin/v-list-$1"
 }
 fixture user '{"admin":{"SUSPENDED":"no","ROLE":"admin"},"cdstudent":{"SUSPENDED":"no","ROLE":"user"}}'
+sudo install -d /usr/local/hestia/data/users/cdstudent
+echo "DOMAIN='lesson.test' CUSTOM_DOCROOT='' SUSPENDED='no'
+DOMAIN='hidden.test' CUSTOM_DOCROOT='' SUSPENDED='yes'" | sudo tee /usr/local/hestia/data/users/cdstudent/web.conf >/dev/null
 fixture users '{"admin":{"SUSPENDED":"no","ROLE":"admin"},"cdstudent":{"SUSPENDED":"no","ROLE":"user"}}' 
 php_backend=$(php -r 'echo "PHP-".PHP_MAJOR_VERSION."_".PHP_MINOR_VERSION;')
 test -x "/usr/bin/php$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
