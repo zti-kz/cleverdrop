@@ -34,16 +34,24 @@ document.addEventListener('DOMContentLoaded', function () {
     const update=!!current&&!!latest&&<?= json_encode(version_compare(ltrim($cd_latest,'v'),ltrim($cd_current,'v'),'>')) ?>;
     cell((current||'—')+(update?' → '+latest:''),'u-text-center-desktop');
     const status=cell('','u-text-center-desktop');
-    const link=document.createElement('a');
-    link.href='/cleverdrop-admin/';
-    link.className='button button-secondary';
     const icon=document.createElement('i');
     const running=state==='running';
     icon.className='fas '+(running?'fa-spinner fa-spin':state==='error'?'fa-exclamation-triangle icon-red':update?'fa-arrow-up icon-blue':current&&latest?'fa-check-circle icon-green':'fa-cloud icon-blue');
     icon.setAttribute('aria-hidden','true');
-    link.title=running?text('Выполняется','Орындалуда','Running'):state==='error'?text('Ошибка обновления','Жаңарту қатесі','Update failed'):!current?'CleverDrop':!latest?text('Версия не проверена','Нұсқа тексерілмеді','Version not checked'):update?text('Доступно обновление','Жаңарту бар','Update available'):text('Установлена последняя версия','Соңғы нұсқа орнатылды','Up to date');
-    link.append(icon,document.createTextNode(running?text('Ход обновления','Жаңарту барысы','Progress'):current?text('Обновить','Жаңарту','Update'):text('Установить','Орнату','Install')));
-    status.append(link);
+    const label=running?text('Выполняется','Орындалуда','Running'):state==='error'?text('Ошибка обновления','Жаңарту қатесі','Update failed'):!current?'CleverDrop':!latest?text('Версия не проверена','Нұсқа тексерілмеді','Version not checked'):update?text('Доступно обновление','Жаңарту бар','Update available'):text('Установлена последняя версия','Соңғы нұсқа орнатылды','Up to date');
+    if (current || running) {
+        status.title=label;
+        status.setAttribute('role','img');
+        status.setAttribute('aria-label',label);
+        status.append(icon);
+    } else {
+        const link=document.createElement('a');
+        link.href='/cleverdrop-admin/';
+        link.className='button button-secondary';
+        link.title=label;
+        link.append(icon,document.createTextNode(text('Установить','Орнату','Install')));
+        status.append(link);
+    }
     table.append(row);
 }, {once:true});
 </script>
