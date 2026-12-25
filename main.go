@@ -141,6 +141,27 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if mode == "releases" && !post {
+		const path = "/opt/cleverdrop-panel/releases.json"
+		cached, err := os.Open(path)
+		if err != nil {
+			fail(503)
+			return
+		}
+		defer cached.Close()
+		st, err := cached.Stat()
+		if err != nil {
+			fail(503)
+			return
+		}
+		var notes map[string]string
+		if json.NewDecoder(io.LimitReader(cached, 16<<20)).Decode(&notes) != nil || len(notes) == 0 {
+			fail(503)
+			return
+		}
+		answer(w, map[string]any{"notes": notes, "checked": st.ModTime().UTC(), "fresh": time.Since(st.ModTime()) < 2*time.Hour})
+		return
+	}
 	actor := user
 	if q.Get("owner") != "" {
 		user = q.Get("owner")
@@ -195,7 +216,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if !s.demo && actor == user && actor == os.Getenv("CD_ADMIN") && len(users) > 0 && os.Getenv("CD_PANEL") != "" {
-			c.PanelManage = "https://" + os.Getenv("CD_PANEL") + "/cleverdrop-admin/"
+			c.PanelManage = "https://" + os.Getenv("CD_PANEL") + "/cleverdrop-admin/index.php"
 		}
 		c.SwitchFiles = actor != user
 		answer(w, c)

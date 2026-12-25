@@ -90,7 +90,7 @@ assert "cdstudent" in call("sites")["Users"]
 assert call("sites")["SiteIndex"]["cdstudent"]==["lesson.test"]
 manage("test.test","address",403)
 manage("test.test","create",403,kind="html")
-assert call("sites")["PanelManage"]=="https://drop.test:8083/cleverdrop-admin/"
+assert call("sites")["PanelManage"]=="https://drop.test:8083/cleverdrop-admin/index.php"
 switched=call("sites?owner=cdstudent")
 assert "SiteIndex" not in switched
 assert not switched["PanelManage"] and not switched["Users"] and switched["SwitchFiles"]

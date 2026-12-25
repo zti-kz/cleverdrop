@@ -14,7 +14,12 @@ with tempfile.TemporaryDirectory() as d:
         assert m.newest()=='v1.0.1'
         assert m.json.loads((m.root/'releases.json').read_text())=={'v1.0.1':'notes'}
     m.installed.write_text('v0.1.0-beta.27')
-    with patch.object(m,'newest',return_value='v0.1.0-beta.28'),patch.object(subprocess,'check_output') as policy,patch.object(subprocess,'run') as run:
+    with patch.object(m.urllib.request,'urlopen') as url:
+        first=[dict(tag_name=f'v1.0.{i}',published_at='now') for i in range(100)]
+        url.return_value.__enter__.return_value.read.side_effect=[m.json.dumps(first).encode(),b'[{"tag_name":"v0.1.0-beta.1","published_at":"then"}]']
+        assert m.newest()=='v1.0.99'
+        assert len(m.json.loads((m.root/'releases.json').read_text()))==101
+    with patch.object(m,'newest' ,return_value='v0.1.0-beta.28'),patch.object(subprocess,'check_output') as policy,patch.object(subprocess,'run') as run:
         policy.return_value='Disabled'
         m.check(4)
         policy.side_effect=OSError

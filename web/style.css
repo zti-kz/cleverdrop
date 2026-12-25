@@ -24,7 +24,7 @@ button,.primary,#changes summary{background:linear-gradient(#454545,#353535 65%,
 select{background:#212121;box-shadow:inset 0 1px 3px #0003;border-color:#505050;padding:7px 10px;width:100%;display:block}
 #updates{display:grid;place-items:center;padding:6px}
 #updates svg{stroke:currentColor}
-#releases{width:min(460px,94vw);max-height:85dvh;padding:22px;background:#282828;border:1px solid #505050;border-radius:6px;color:#ddd;box-shadow:0 12px 40px #0007}
+#releases{width:min(560px,94vw);max-height:85dvh;padding:22px;background:#282828;border:1px solid #505050;border-radius:6px;color:#ddd;box-shadow:0 12px 40px #0007}
 #releases::backdrop{background:#0009}
 #releases form{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
 #releases h2,#releases h3{font-size:16px;color:white}
@@ -245,3 +245,11 @@ body.busy #decision button{opacity:1}
 #whatsNewList article+article{border-top:1px solid var(--line)}
 #whatsNewList a{color:#8cd7ff;font-weight:600}
 #whatsNewList p{color:#eee}
+
+#versionHeader{display:grid;gap:6px;background:#333;padding:14px 16px;border-left:3px solid var(--blue);margin-bottom:18px}
+#versionHeader strong{margin-left:6px}
+#releaseState{font-size:16px;color:#88dfbf;font-weight:600}
+#lastCheck,#releaseCount{color:#bdbdbd;font-size:13px;font-weight:400}
+#adminUpdate{justify-self:start;margin:4px 0}
+#githubHistory p{white-space:pre-line;overflow-wrap:anywhere}
+#releases h3{margin:14px 0 8px}

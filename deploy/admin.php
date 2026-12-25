@@ -25,11 +25,11 @@ if ($_SERVER["REQUEST_METHOD"]==="GET") {
         <meta name="color-scheme" content="dark"><meta name="referrer" content="same-origin">
         <title>CleverDrop · HestiaCP</title>
         <?php if (!isset($_GET["panel"])): ?>
-        <script nonce="<?= $nonce ?>">location.replace('/cleverdrop-admin/?panel=1')</script>
+        <script nonce="<?= $nonce ?>">location.replace('/cleverdrop-admin/index.php?panel=1')</script>
         <?php else: ?>
         <p>Браузер скрывает адрес перехода внутри HestiaCP. Разрешите передачу Referer в пределах панели и повторите вход.</p>
         <?php endif; ?>
-        <a href="/cleverdrop-admin/?panel=1">Открыть управление CleverDrop</a></html>
+        <a href="/cleverdrop-admin/index.php?panel=1">Открыть управление CleverDrop</a></html>
         <?php
         exit;
     }
@@ -63,7 +63,7 @@ if ($_SERVER["REQUEST_METHOD"]==="POST"){
     if (@file_put_contents($base."request",($version?$latest:"start")."\n",LOCK_EX)===false){http_response_code(503);exit;}
     $_SESSION["cd_pending"]=["from"=>$version,"to"=>$latest,"at"=>time()];
     session_write_close();
-    header("Location: /cleverdrop-admin/?started=1",true,303);exit;
+    header("Location: /cleverdrop-admin/index.php?started=1",true,303);exit;
 }
 if ($_SERVER["REQUEST_METHOD"]!=="GET") denyCD();
 $busy=$job==="running"||($pending && isset($_GET["started"]));
@@ -74,7 +74,7 @@ if($pending&&!$busy){
     if(!$success&&!$failed&&time()-$pending["at"]<15)$busy=true;
     else {unset($_SESSION["cd_pending"]);$failed=!$success;}
 }
-if($busy)header("Refresh: 3; url=/cleverdrop-admin/");
+if($busy)header("Refresh: 3; url=/cleverdrop-admin/index.php");
 if(!$busy&&!$success&&$canStart){
     $_SESSION["cd_manage"]=bin2hex(random_bytes(24));
     $_SESSION["cd_offer"]=[$version,$latest];
@@ -94,7 +94,7 @@ h1{margin:0 0 12px}h2{font-size:16px}small{color:#c3c3c3}
 .success{color:#70dfba}.failure{color:#ffbc87}
 .action,button{display:block;text-align:center;text-decoration:none;background:#115b74;color:#fff;padding:10px;border:1px solid #4589a3;border-radius:4px;margin:16px 0 8px}
 .action:hover,button:hover{background:#167496}
-.notes{max-height:36vh;overflow:auto;padding:14px;background:#292929;border-radius:4px;overflow-wrap:anywhere}
+details{margin:15px 0}summary{cursor:pointer;color:#8cd7ff;padding:6px 0}.notes{max-height:36vh;overflow:auto;padding:14px;background:#292929;border-radius:4px;overflow-wrap:anywhere}
 .notes p{white-space:pre-wrap;margin:4px 0 14px}
 #seconds{font-variant-numeric:tabular-nums}
 </style>
@@ -125,17 +125,24 @@ link.onclick=e=>{e.preventDefault();clearInterval(timer);location.replace(link.h
 <?php elseif(!$updates): ?>
 <p class="success">✓ Установлена актуальная версия. Обновление не требуется.</p>
 <?php else: ?>
-<h2>Что изменится в <?= cdText($latest) ?></h2>
+<h2>Обновление до <?= cdText($latest) ?></h2>
 <div class="notes"><?php foreach($updates as $tag): ?>
 <strong><?= cdText($tag) ?></strong><p><?= cdText(trim($notes[$tag])?:"Для этой версии нет описания.") ?></p>
 <?php endforeach; ?></div>
 <p>Обновление перезапустит CleverDrop. Дождитесь завершения публикаций.</p>
 <?php endif; ?>
 <?php if($canStart): ?>
-<form method="post" action="/cleverdrop-admin/">
+<form method="post" action="/cleverdrop-admin/index.php">
 <input type="hidden" name="token" value="<?= cdText($_SESSION["token"]) ?>">
 <input type="hidden" name="cd_manage" value="<?= cdText($_SESSION["cd_manage"]) ?>">
 <button><?= $version?"Обновить до ".cdText($latest):"Установить CleverDrop" ?></button></form>
+<?php endif; ?>
+<?php if($tags && $version): ?>
+<details><summary>История релизов GitHub (<?= count($tags) ?>)</summary>
+<div class="notes"><?php foreach($tags as $tag): ?>
+<strong><a href="https://github.com/zti-kz/cleverdrop/releases/tag/<?= cdText($tag) ?>" target="_blank" rel="noopener"><?= cdText($tag) ?></a><?= $tag===$version?" · Установлена":"" ?></strong>
+<p><?= cdText(trim($notes[$tag])?:"Для этой версии нет описания.") ?></p>
+<?php endforeach; ?></div></details>
 <?php endif; ?>
 <?php if($version): ?><a class="<?= $canStart?'':'action' ?>" href="https://@HOST@/">Вернуться в CleverDrop</a>
 <?php else: ?><a href="/">Вернуться в HestiaCP</a><?php endif; ?>

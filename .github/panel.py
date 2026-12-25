@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory() as folder:
         assert '<form' not in same.text and 'id="seconds"' not in same.text
         notes.write_text('{"v1.0.2":"previous","v1.0.3":"<new>","v1.0.4":"latest"}')
         offer=send('/admin.php',cookie,ref=ref).text
-        assert '&lt;new&gt;' in offer and 'latest' in offer and 'previous' not in offer
+        assert '&lt;new&gt;' in offer and 'latest' in offer and 'previous' in offer and 'previous' not in offer.split('<details>')[0]
         form['cd_manage']=re.search('name="cd_manage" value="([^"]+)"',offer)[1]
         assert send('/admin.php',cookie,form).status==303
         assert (d/'request').read_text().strip()=='v1.0.4'

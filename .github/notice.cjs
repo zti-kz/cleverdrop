@@ -11,6 +11,7 @@ global.window=global
 const code=fs.readFileSync('web/app.js','utf8').split('function reset()')[0]
 eval(code+`
 ;(async()=>{
+ function refreshHistory(){}
  let calls=0
  $('#releases').showModal=()=>calls++
  $('#updates').onclick()

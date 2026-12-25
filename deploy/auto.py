@@ -19,11 +19,19 @@ def version(tag):
     return int(major),int(minor),int(patch),beta is None,int(beta or 0)
 
 def newest():
-    url='https://api.github.com/repos/zti-kz/cleverdrop/releases?per_page=50'
-    with urllib.request.urlopen(url,timeout=20) as r:
-        releases=json.loads(r.read(4<<20))
-    notes={r['tag_name']:(r.get('body') or r.get('name') or '')[:6000]
-           for r in releases if not r.get('draft') and r.get('published_at') and version(r['tag_name'])}
+    url='https://api.github.com/repos/zti-kz/cleverdrop/releases?per_page=100'
+    notes={}
+    page=1
+    while True:
+        with urllib.request.urlopen(f'{url}&page={page}',timeout=20) as r:
+            releases=json.loads(r.read(8<<20))
+        if not isinstance(releases,list):
+            raise ValueError('Unexpected GitHub response')
+        notes.update({r['tag_name']:(r.get('body') or r.get('name') or '')[:6000]
+                      for r in releases if not r.get('draft') and r.get('published_at') and version(r['tag_name'])})
+        if len(releases)<100:
+            break
+        page+=1
     latest=max(notes,key=version)
     tmp=root/'releases.tmp'
     tmp.write_text(json.dumps(notes,ensure_ascii=False),encoding='utf-8')

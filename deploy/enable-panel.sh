@@ -16,7 +16,10 @@ install -m 755 deploy/panel-job.sh "$p/job"
 install -m 755 setup.sh "$p/setup"
 if [[ ! -f $p/request ]]; then install -o root -g hestiaweb -m 0620 /dev/null "$p/request"; fi
 sed -e "s/@HOST@/$host/g" -e "s/@ADMIN@/$admin/g" deploy/admin.php > "$p/page"
-install -m 640 -o root -g hestiaweb "$p/page" "$www/index.php"
+# Keep the panel URL available while the browser is polling during an upgrade.
+page_tmp=$(mktemp "$www/.cd-XXXXXXXX.php")
+install -m 640 -o root -g hestiaweb "$p/page" "$page_tmp"
+mv -fT "$page_tmp" "$www/index.php"
 custom=/usr/local/hestia/web/js/custom_scripts
 if [[ ! -d $custom ]]; then install -d -m 755 "$custom"; fi
 sed "s/@ADMIN@/$admin/g" deploy/shortcut.php > "$p/shortcut"

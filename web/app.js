@@ -1,5 +1,15 @@
 const $=s=>document.querySelector(s)
 const strings={
+releaseHistory:["Установленная и доступная версии вверху окна, ниже — история релизов GitHub. При совпадении версий кнопка обновления скрыта.", "Терезенің жоғарғы жағында орнатылған және қолжетімді нұсқалар, төменде GitHub шығарылымдары көрсетіледі.", "Installed and available versions appear above the GitHub release history. The update button is hidden when versions match."],
+targetVersion:["Обновление до", "Жаңартылатын нұсқа", "Update to"],
+currentRelease:["Установлена актуальная версия", "Соңғы нұсқа орнатылған", "Up to date"],
+checkingVersion:["Проверяем версию…", "Нұсқа тексерілуде…", "Checking version…"],
+localHistory:["Проверка недоступна. Показана встроенная история.", "Тексеру қолжетімсіз. Жергілікті тарих көрсетілген.", "Check unavailable. Showing bundled history."],
+oldHistory:["Данные устарели. Дождитесь проверки GitHub.", "Деректер ескірген. GitHub тексеруін күтіңіз.", "Data is outdated. Waiting for a GitHub check."],
+updatedAt:["Проверено", "Тексерілді", "Checked"],
+releaseList:["История релизов", "Шығарылымдар тарихы", "Release history"],
+seeGitHub:["Описание на GitHub", "GitHub сипаттамасы", "View on GitHub"],
+
 whatsNew:['Что нового в CleverDrop','CleverDrop жаңалықтары','What’s new in CleverDrop'],
 updateFlow:['До обновления можно прочитать список изменений. После успешной установки CleverDrop откроет новые возможности через 7 секунд. Повторная установка той же версии пропускается.','Жаңарту алдында өзгерістер тізімін оқыңыз. Орнатудан кейін 7 секундта жаңалықтар ашылады. Бірдей нұсқа қайта орнатылмайды.','Review changes before updating. After success, CleverDrop returns in 7 seconds and shows what changed. Matching versions are skipped.'],
 reviewRelease:["Понятное сравнение копии с сайтом, подписи баз данных и действия только для изменённых данных.", "Көшірмені сайтпен салыстыру, дерекқор атаулары және тек өзгерген деректерге арналған әрекеттер.", "Clear backup comparisons, labeled databases and actions for changed data only."],
@@ -88,7 +98,7 @@ noDomains:['Нет сайтов','Сайт жоқ','No sites'],
 noMatch:['Совпадений нет','Сәйкестік жоқ','No matches'],
 emptySites:['У этого пользователя пока нет доступных сайтов.','Бұл пайдаланушыда әзірше қолжетімді сайттар жоқ.','This user has no available sites yet.'],
 releaseActions:['Обновление из окна релизов и раздела обновлений HestiaCP без ввода домена.','Домен енгізбей, шығарылымдар терезесінен және HestiaCP жаңартуларынан жаңарту.','Update from Releases or HestiaCP Updates without typing the domain.'],
-adminUpdate:['Проверить обновления','Жаңартуларды тексеру','Check for updates'],
+adminUpdate:['Перейти к обновлению','Жаңартуға өту','Review update'],
 releaseMenu:['Кнопки обновления в CleverDrop и HestiaCP. Исправлена сборка через systemd.','HestiaCP мәзіріне CleverDrop қосылды. Systemd арқылы құрастыру түзетілді.','CleverDrop in the HestiaCP toolbar and a fix for systemd update builds.'],
 releaseEntry:['Исправлен переход в управление CleverDrop из закладки и по внешней ссылке.','Бетбелгі мен сыртқы сілтеме арқылы CleverDrop басқаруына кіру түзетілді.','Fixed access to CleverDrop management from bookmarks and external links.'],
 releaseSuite:["IP в настройках DNS, автоопределение базы, сравнение файлов и SQL, автоматический откат, мастер ТЗ, снимки до и после, установка и обновление через HestiaCP.", "DNS үшін IP, дерекқорды анықтау, файлдар мен SQL салыстыру, автоматты қалпына келтіру, ЖИ тапсырмасы, екі сурет және HestiaCP арқылы орнату мен жаңарту.", "DNS address, database detection, file and SQL comparisons, automatic rollback, AI brief wizard, before and after snapshots, installation and updates in HestiaCP."],
@@ -262,7 +272,12 @@ document.documentElement.lang=$('#lang').value.toLowerCase()
 document.querySelectorAll('[data-i]').forEach(n=>n.textContent=t(n.dataset.i))
 $('#updates').title=$('#updates').ariaLabel=t('updates')
 $('#dismiss').ariaLabel=t('closeDialog')
-$('#updates').onclick=()=>$('#releases').showModal()
+$('#updates').onclick=()=>{
+ const dialog=$('#releases')
+ dialog.showModal()
+ dialog.scrollTop=0
+ refreshHistory()
+}
 $('#lang').onchange=()=>{localStorage.lang=$('#lang').value;location.reload()}
 let current,pending,digest,locked=false
 let hideTimer,waitTimer,working=false
@@ -394,6 +409,56 @@ for(const form of [$('#createForm'),$('#briefForm')]){
  },true)
 }
 function dbLabel(name){return name?t('db')+': '+name:t('dbNotSelected')}
+function releaseOrder(a,b){
+ const parts=tag=>tag.slice(1).split(/\.|-beta\./).map(Number)
+ const x=parts(a),y=parts(b)
+ for(let i=0;i<4;i++){
+   const delta=(y[i]??Infinity)-(x[i]??Infinity)
+   if(delta)return delta
+ }
+ return 0
+}
+let historyRequest=0
+async function refreshHistory(){
+ const seq=++historyRequest
+ const current=$('#localHistory article a').textContent
+ const link=$('#adminUpdate'),state=$('#releaseState'),list=$('#githubHistory')
+ $('#currentTag').textContent=current
+ state.textContent=t('checkingVersion')
+ link.hidden=$('#lastCheck').hidden=list.hidden=true
+ $('#localHistory').hidden=false
+ $('#releaseCount').textContent=''
+ try{
+   const {notes,checked,fresh}=await api('releases')
+   if(seq!==historyRequest)return
+   const tags=Object.keys(notes).filter(tag=>/^v\d{1,8}\.\d{1,8}\.\d{1,8}(-beta\.\d{1,8})?$/.test(tag)).sort(releaseOrder)
+   if(!tags.length)throw Error()
+   const latest=tags[0],newer=releaseOrder(latest,current)<0
+   const valid=fresh&&releaseOrder(latest,current)<=0
+   const entries=tags.map(tag=>{
+     const article=document.createElement('article'),a=document.createElement('a'),p=document.createElement('p')
+     a.href='https://github.com/zti-kz/cleverdrop/releases/tag/'+tag
+     a.target='_blank';a.rel='noopener noreferrer';a.textContent=tag
+     article.append(a)
+     if(tag===current)article.append(' · '+t('installed'))
+     p.textContent=notes[tag]||t('seeGitHub')
+     article.append(p)
+     return article
+   })
+   list.replaceChildren(...entries)
+   $('#localHistory').hidden=true;list.hidden=false
+   $('#releaseCount').textContent='· GitHub ('+tags.length+')'
+   $('#lastCheck').textContent=t('updatedAt')+' · '+new Date(checked).toLocaleString(document.documentElement.lang)
+   $('#lastCheck').hidden=false
+   state.textContent=!valid?t('oldHistory'):newer?t('targetVersion')+' '+latest:t('currentRelease')
+   if(valid&&newer&&link.hasAttribute('href')){
+     link.textContent=t('adminUpdate')+' · '+latest
+     link.hidden=false
+   }
+ }catch{
+   if(seq===historyRequest)state.textContent=t('localHistory')
+ }
+}
 function reset(){
  $('#review').hidden=true;pending=null;digest=null
 }
@@ -463,7 +528,7 @@ async function sites(preferred,target=$('#owner').value){
  $('#health').hidden=true
  reset();current=null;$('#project').hidden=true
  $('#siteBox').hidden=$('#dbBox').hidden=true
- $('#adminUpdate').hidden=!c.PanelManage
+ $('#adminUpdate').hidden=true
  if(c.PanelManage)$('#adminUpdate').href=c.PanelManage
  else $('#adminUpdate').removeAttribute('href')
  document.body.classList.remove('signed-out');$('#welcome').hidden=true;$('#dashboard').hidden=false
@@ -960,7 +1025,7 @@ function showUpdateReturn(){
  if(!saved)return
  sessionStorage.removeItem('cdUpdateReturn')
  const [updated,from]=JSON.parse(saved)
- const entries=[...document.querySelectorAll('#releases article')]
+ const entries=[...document.querySelectorAll('#localHistory article')]
  if(entries[0]?.querySelector('a')?.textContent!==updated)return
  const index=entries.findIndex(el=>el.querySelector('a')?.textContent===from)
  const news=$('#whatsNewList')
