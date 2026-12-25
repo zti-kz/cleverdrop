@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --check web/app.js && node .github/notice.cjs && node .github/review.cjs
+      - run: node --check web/app.js && node --check web/course.js && node --check web/course-data.js && node .github/notice.cjs && node .github/review.cjs
       - run: bash -n setup.sh && bash .github/cli.sh && bash -n install.sh && bash .github/proxy.sh && php -l deploy/index.php && php -l deploy/modal.php && python3 .github/modal.py
       - name: Verify MariaDB export and staged import on disposable runner
         run: |

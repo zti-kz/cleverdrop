@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s)
 const strings={
+courseRelease:["Курс по сайтостроению с ИИ на трёх языках, итоговый тест, диплом с приложением и имя из HestiaCP.","Үш тілдегі сайт жасау курсы, қорытынды тест, қосымшасы бар диплом және HestiaCP профиліндегі аты-жөн.","Website course in three languages, final test, diploma with transcript and HestiaCP contact name."],
 releaseHistory:["Установленная и доступная версии вверху окна, ниже — история релизов GitHub. При совпадении версий кнопка обновления скрыта.", "Терезенің жоғарғы жағында орнатылған және қолжетімді нұсқалар, төменде GitHub шығарылымдары көрсетіледі.", "Installed and available versions appear above the GitHub release history. The update button is hidden when versions match."],
 targetVersion:["Обновление до", "Жаңартылатын нұсқа", "Update to"],
 currentRelease:["Установлена актуальная версия", "Соңғы нұсқа орнатылған", "Up to date"],
@@ -549,7 +550,8 @@ async function sites(preferred,target=$('#owner').value){
      if(c.SwitchFiles&&link.startsWith('https://'))message(t('switchPanel')+' · '+c.User)
    }catch(e){tab.close();throw e}
  })}
- $('#user').textContent=c.Demo?t('demo'):c.User
+ $('#user').textContent=c.Demo?t('demo'):(c.ContactName || c.User)
+ $('#user').title=c.User
  const switched=!!c.SwitchFiles&&signedInAs!==c.User
  $('#returnAdmin').hidden=!switched
  accountNames=(switched?[]:c.Users||[]).slice().sort((a,b)=>Number(b===c.User)-Number(a===c.User))

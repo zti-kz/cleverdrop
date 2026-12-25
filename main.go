@@ -163,6 +163,15 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := user
+	if mode == "course" {
+		s.mu.Unlock()
+		locked = false
+		lane := &s.lanes[sha256.Sum256([]byte(actor))[0]%8]
+		lane.Lock()
+		defer lane.Unlock()
+		course(w, r, actor, s.demo)
+		return
+	}
 	if q.Get("owner") != "" {
 		user = q.Get("owner")
 	}
@@ -187,6 +196,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		reportStage = func(stage string) { s.jobs.Store(key, stage) }
 	}
 	var users []string
+	var contact string
 	if actor != user || mode == "sites" || mode == "files" || mode == "database" {
 		if s.demo && user != actor {
 			fail(403)
@@ -194,7 +204,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		}
 		if !s.demo {
 			var err error
-			users, err = allowed(actor, user, mode == "sites")
+			users, contact, err = allowed(actor, user, mode == "sites")
 			if err != nil {
 				fail(403)
 				return
@@ -219,7 +229,10 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			c.PanelManage = "https://" + os.Getenv("CD_PANEL") + "/cleverdrop-admin/index.php"
 		}
 		c.SwitchFiles = actor != user
-		answer(w, c)
+		answer(w, struct {
+			catalog
+			ContactName string
+		}{c, contact})
 		return
 	}
 	name := q.Get("site")

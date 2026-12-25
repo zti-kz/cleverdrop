@@ -21,6 +21,7 @@ var domain = regexp.MustCompile("^[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]$")
 var database = regexp.MustCompile("^[a-zA-Z0-9_]{1,64}$")
 
 type record struct {
+	Name                        string
 	Alias, IP6                  string
 	Force                       string `json:"SSL_FORCE"`
 	Suspended, Type, Host, Role string
@@ -178,26 +179,26 @@ func (p project) apply(old, next site) error {
 	sample = next
 	return nil
 }
-func allowed(actor, target string, list bool) ([]string, error) {
+func allowed(actor, target string, list bool) ([]string, string, error) {
 	if !account.MatchString(actor) {
-		return nil, invalid
+		return nil, "", invalid
 	}
 	u, e := cli("user", actor)
 	if e != nil || u[actor].Suspended != "no" {
-		return nil, invalid
+		return nil, "", invalid
 	}
 	if u[actor].Role != "admin" {
 		if target != actor {
-			return nil, invalid
+			return nil, "", invalid
 		}
-		return nil, nil
+		return nil, strings.TrimSpace(u[actor].Name), nil
 	}
 	if target == actor && !list {
-		return nil, nil
+		return nil, strings.TrimSpace(u[actor].Name), nil
 	}
 	all, e := cli("users", "")
 	if e != nil {
-		return nil, e
+		return nil, "", e
 	}
 	users := []string{actor}
 	for n, r := range all {
@@ -206,10 +207,14 @@ func allowed(actor, target string, list bool) ([]string, error) {
 		}
 	}
 	if !slices.Contains(users, target) {
-		return nil, invalid
+		return nil, "", invalid
 	}
 	slices.Sort(users)
-	return users, nil
+	name := u[actor].Name
+	if target != actor {
+		name = all[target].Name
+	}
+	return users, strings.TrimSpace(name), nil
 }
 
 type bounded struct {

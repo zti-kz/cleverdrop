@@ -1,0 +1,51 @@
+body:not(.signed-out) header #user{display:block;white-space:normal;overflow-wrap:anywhere;max-width:none;flex:1 1 135px;line-height:1.35}
+header nav{flex-wrap:wrap;row-gap:6px}
+.signed-out #study,.ac-print{display:none}
+#study{color:#93ddff}
+#academy{box-sizing:border-box;width:min(960px,95vw);max-width:95vw;max-height:90dvh;margin:auto;padding:0;background:#26282b;color:#e7eaef;border:1px solid #52565b;border-radius:9px;box-shadow:0 24px 80px #0009;line-height:1.6;overscroll-behavior:contain}
+#academy::backdrop{background:#090c10c9}
+#academy>p{padding:18px}
+#academy .ac-top{display:flex;justify-content:space-between;align-items:center;background:#34373b;border-bottom:1px solid #505357;padding:15px 22px;gap:12px}
+#academy h2{font-size:21px;line-height:1.25;color:white;margin:5px 0 12px;overflow-wrap:anywhere}
+#academy .ac-top h2{margin-bottom:0}
+#academy small{color:#91d9ff;font-size:13px}
+#academy .ac-grid{display:grid;grid-template-columns:31% 1fr}
+#academy .ac-rail{padding:15px;background:#202225}
+#academy progress{width:100%;height:9px;accent-color:#36c6a4}
+#academy .ac-rail div{margin:0 0 12px;font-size:13px}
+#academy .ac-rail button{display:block;text-align:left;width:100%;padding:8px;background:none;box-shadow:none;white-space:normal;border-color:transparent}
+#academy .ac-rail button:hover:not(:disabled),#academy .ac-rail .ac-current{color:#9bdfff;background:#203f51;border-color:#3989ab}
+#academy .ac-content{min-width:0;padding:clamp(16px,3vw,34px);font-size:16px;overflow-wrap:anywhere}
+#academy p{margin:12px 0 20px}
+#academy .ac-task{padding:18px;background:#30363b;border-left:3px solid #36c6a4}
+#academy .ac-task strong{color:#79e5c9}
+#academy .ac-task p{margin-bottom:0}
+#academy .ac-note{font-size:14px;color:#bec7d3}
+#academy .ac-primary{background:#126081;border-color:#499ac1;color:white;padding:10px 16px;white-space:normal}
+#academy fieldset{min-width:0;margin:20px 0;border:1px solid #52565b;padding:12px}
+#academy legend{font-weight:bold;padding:0 6px}
+#academy label{display:flex;align-items:center;gap:10px;cursor:pointer;padding:6px}
+#academy label:hover{background:#373c42}
+#academy input[type=radio]{width:16px;height:16px;flex:none;margin:0;accent-color:#54c2ff}
+@media(max-width:720px){
+ #academy .ac-grid{display:block}
+ #academy .ac-rail{display:flex;overflow:auto;gap:6px;padding:8px}
+ #academy .ac-rail button{width:auto;flex:none;white-space:nowrap}
+ #academy .ac-rail div,#academy progress{display:none}
+ #academy .ac-content{font-size:15px}
+}
+@media print{
+ @page{size:A4 portrait;margin:14mm}
+ body:has(.ac-print)>:not(.ac-print),body:has(.ac-print) dialog::backdrop{display:none!important}
+ body:has(.ac-print){display:block!important;background:white!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}
+ .ac-print{display:block;font:13pt/1.45 Arial,sans-serif;color:#162e49;text-align:center;overflow-wrap:anywhere}
+ .ac-print section{display:block;border:2pt solid #175b88;padding:12mm;min-height:250mm;box-sizing:border-box;background:white;color:#162e49}
+ .ac-print section:first-child{break-after:page;padding-top:39mm}
+ .ac-print strong{font-size:19pt;color:#126591}
+ .ac-print h1{font-size:40pt;margin:16mm 0;color:#16385c}
+ .ac-print h2{font-size:19pt;margin:9mm 0;color:#16385c}
+ .ac-print p{margin:5mm 0;color:#162e49}
+ .ac-print table{width:100%;border-collapse:collapse;font-size:11pt;color:#162e49}
+ .ac-print td,.ac-print th{padding:2.7mm;border-bottom:1px solid #a6bed4;text-align:left}
+ .ac-print td:last-child{text-align:center}
+}
