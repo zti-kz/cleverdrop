@@ -1,5 +1,39 @@
 const $=s=>document.querySelector(s)
 const strings={
+reviewRelease:["Понятное сравнение копии с сайтом, подписи баз данных и действия только для изменённых данных.", "Көшірмені сайтпен салыстыру, дерекқор атаулары және тек өзгерген деректерге арналған әрекеттер.", "Clear backup comparisons, labeled databases and actions for changed data only."],
+restoreTitle:["Что изменится при восстановлении", "Қалпына келтіргенде не өзгереді", "What restoring will change"],
+publishTitle:["Что изменится на сайте", "Сайтта не өзгереді", "What publishing will change"],
+nothingRestore:["Восстановление не требуется", "Қалпына келтіру қажет емес", "No restore needed"],
+nothingPublish:["Нет изменений для публикации", "Жарияланатын өзгерістер жоқ", "No changes to publish"],
+sameFiles:["Файлы сайта совпадают с копией.", "Сайт файлдары көшірмемен бірдей.", "Site files match the backup."],
+sameZip:["Файлы из ZIP не меняют сайт.", "ZIP файлдары сайтты өзгертпейді.", "The ZIP makes no file changes."],
+sameData:["Данные совпадают с текущими.", "Деректер ағымдағы деректермен бірдей.", "Data matches the current database."],
+diffData:["Данные отличаются от текущих.", "Деректер ағымдағы деректерден өзгеше.", "Data differs from the current database."],
+withoutSQL:["В копии нет базы данных. Данные сайта не изменятся.", "Көшірмеде дерекқор жоқ. Сайт деректері өзгермейді.", "No database in this backup. Site data will stay unchanged."],
+zipWithoutSQL:["В ZIP нет базы данных. Данные сайта не изменятся.", "ZIP ішінде дерекқор жоқ. Сайт деректері өзгермейді.", "No database in this ZIP. Site data will stay unchanged."],
+noTargetDB:["В архиве есть база данных. Сначала выберите базу для этого сайта.", "Архивте дерекқор бар. Алдымен сайттың дерекқорын таңдаңыз.", "The archive contains a database. Select a database for this site first."],
+wrongBackupDB:["Копия сделана для другой базы. Восстановление базы недоступно.", "Көшірме басқа дерекқорға тиесілі. Оны қалпына келтіру мүмкін емес.", "This backup belongs to another database. Database restore is unavailable."],
+versionLabel:["Версия", "Нұсқа", "Version"],
+autoPoint:["Автоматическая копия", "Автоматты көшірме", "Automatic backup"],
+createdAt:["Сохранено", "Сақталған уақыты", "Saved"],
+zipLabel:["Архив", "Архив", "Archive"],
+techDetails:["Технические подробности", "Техникалық мәліметтер", "Technical details"],
+entryFile:["Главный файл", "Басты файл", "Entry file"],
+sizeLabel:["Размер файлов и данных", "Файлдар мен деректер көлемі", "Files and data size"],
+restoreFiles:["Восстановить файлы", "Файлдарды қалпына келтіру", "Restore files"],
+restoreDB:["Восстановить базу данных", "Дерекқорды қалпына келтіру", "Restore database"],
+restoreBoth:["Восстановить всё", "Барлығын қалпына келтіру", "Restore both"],
+restoreLive:["Восстановление изменит действующий сайт. Перед заменой сохраним текущую версию.", "Қалпына келтіру сайтты өзгертеді. Алдымен ағымдағы нұсқа сақталады.", "Restoring changes the live site. We will save the current version first."],
+restoreRisk:["При восстановлении базы все текущие данные в ней будут заменены данными из копии.", "Қалпына келтіргенде ағымдағы деректер көшірмедегі деректермен ауыстырылады.", "Restoring the database replaces all its current data with the backup."],
+oneFileSet:["Изменятся только файлы сайта.", "Тек сайт файлдары өзгереді.", "Only site files will change."],
+oneDataSet:["Изменится только база данных.", "Тек дерекқор өзгереді.", "Only the database will change."],
+chooseParts:["Можно заменить файлы, базу данных или всё вместе.", "Файлдарды, дерекқорды немесе екеуін де ауыстыруға болады.", "Choose files, the database or both."],
+checkNeeded:["Сначала проверьте предупреждение", "Алдымен ескертуді тексеріңіз", "Review the warning first"],
+changesList:["Список изменённых файлов", "Өзгерген файлдар тізімі", "Changed files"],
+zipMode:["Как обновить файлы", "Файлдарды жаңарту тәсілі", "How to update files"],
+dbNotSelected:["База данных не выбрана", "Дерекқор таңдалмаған", "No database selected"],
+archiveSafety:["Перед отправкой архива ИИ проверьте, нет ли в нём паролей и личных данных.", "ЖИ-ге жібермес бұрын архивте құпиясөздер мен жеке деректер жоқ екенін тексеріңіз.", "Check the archive for passwords and personal data before sharing it with AI."],
+
 flowRelease:["Создание сайта по шагам для пользователей. Восстановление доступно в истории изменений.", "Пайдаланушы сайтты кезеңмен жасайды. Қалпына келтіру тарихта қолжетімді.", "Guided site creation for users. Restore versions from history."],
 briefStart:["Опишите сайт. Мы составим техническое задание для ИИ. Домен пока не нужен.", "Сайтты сипаттаңыз. ЖИ үшін техникалық тапсырма дайындаймыз. Домен әзірше қажет емес.", "Describe the site to generate an AI brief. No domain needed yet."],
 briefReady:["Скопируйте ТЗ в чат с ИИ и попросите готовый ZIP. Когда архив будет у вас, переходите к домену.", "Тапсырманы ЖИ чатына көшіріп, ZIP сұраңыз. Архив дайын болғанда доменге өтіңіз.", "Send the brief to your AI chat and request a ZIP. Continue when the archive is ready."],
@@ -357,6 +391,7 @@ for(const form of [$('#createForm'),$('#briefForm')]){
    if(!$('#decision').open)ask('checkInput',input.validationMessage,null,true).then(()=>input.focus())
  },true)
 }
+function dbLabel(name){return name?t('db')+': '+name:t('dbNotSelected')}
 function reset(){
  $('#review').hidden=true;pending=null;digest=null
 }
@@ -511,8 +546,8 @@ async function load(){
   $('#visit').href=(meta.ssl==='no'?'http://':'https://')+$('#site').value+'/'
   $('#visit').hidden=$('#errors').hidden=false
   if(meta.db){
-    $('#panelDB').textContent=meta.db+' ↗'
-    $('#panelDB').title='phpMyAdmin · '+meta.db
+    $('#panelDB').textContent=dbLabel(meta.db)+' ↗'
+    $('#panelDB').title='phpMyAdmin · '+dbLabel(meta.db)
     $('#panelDB').hidden=false
   }
  }
@@ -523,23 +558,27 @@ async function load(){
  chooser.hidden=$('#db').options.length<2
  $('#dbConflict').hidden=!meta.conflict
  $('#dbConflict').textContent=t('conflictDB')+' · '+meta.conflict
- $('#info').textContent=t('files')+(meta.db?' + '+meta.db:'')
+ $('#info').textContent=t('files')+'\n'+dbLabel(meta.db)
  current=await api('state')
  $('#choose').disabled=false
  $('#savePoint').hidden=$('#files').hidden
  if(!localStorage.cdIntro && !accountNames.length)startGuide()
- if(current.bytes)$('#info').textContent+=' · '+(current.bytes/1048576).toFixed(1)+' MiB'
+ if(current.bytes)$('#info').textContent+='\n'+t('sizeLabel')+': '+(current.bytes/1048576).toFixed(1)+' MiB'
  const details=current.overview
- if(meta.detected)message(t('autoDB')+' · '+meta.db)
- $('#facts').textContent=[details.stack,meta.backend,meta.ssl==='yes'?'SSL ✓':meta.ssl==='no'?'HTTP':'',current.db?'MariaDB':'',t('fileCount')+' '+details.files].filter(Boolean).join('  ·  ')
+ if(meta.detected)message(t('autoDB')+' · '+dbLabel(meta.db))
+ $('#facts').textContent=[details.stack,meta.backend,meta.ssl==='yes'?'SSL ✓':meta.ssl==='no'?'HTTP':'',t('fileCount')+' '+details.files].filter(Boolean).join('  ·  ')
  $('#changes').hidden=!current.history.length
  if(!$('#walk').hidden&&guideStep===4)highlightGuide(false)
  for(const v of current.history){
    const b=document.createElement('button'),row=document.createElement('div')
    row.className='row'
-   row.textContent=(v.Label?v.Label+" · ":"")+new Date(v.Date).toLocaleString(document.documentElement.lang)+' · '+(v.DB||t('none'))
+   const title=document.createElement('strong'),line=document.createElement('span'),info=document.createElement('div')
+   const date=new Date(v.Date).toLocaleString(document.documentElement.lang)
+   title.textContent=v.Label||t('autoPoint')
+   line.textContent=t('createdAt')+': '+date+' · '+(v.DB?dbLabel(v.DB):t('none'))
+   info.append(title,line);row.append(info)
    b.textContent=t('restore')
-   b.onclick=()=>run(()=>check({id:v.ID,name:row.firstChild.textContent}))
+   b.onclick=()=>run(()=>check({id:v.ID,name:title.textContent,date,db:v.DB}))
    row.append(b);$('#versions').append(row)
  }
 }
@@ -589,28 +628,41 @@ $('#savePoint').onclick=()=>run(async()=>{
  await load();$('#changes').open=true;message(t('done'))
 })
 function params(){return {merge:pending.id?'no':$('#strategy').value,rev:current.rev,version:pending.id||'',sql:'no'}}
-function checklist(r){
- const box=$('#checklist')
- box.replaceChildren()
- const add=(text,kind='')=>{
+function checklist(r,restoring=false,conflict=''){
+ const box=$('#checklist'),tech=$('#techBody')
+ box.replaceChildren();tech.replaceChildren()
+ const add=(text,kind='',target=box)=>{
    const el=document.createElement('p')
-   el.textContent=text;el.className=kind;box.append(el)
+   el.textContent=text;el.className=kind;target.append(el)
  }
+ const detail=text=>add(text,'',tech)
  const deleted=r.diff['−']||[]
  const count=k=>(r.diff[k]||[]).filter(n=>n!=='database.sql').length
- add([t('siteFilesLabel'),t('added')+' '+count('+'),t('modified')+' '+count('~'),t('removed')+' '+count('−')].join('  ·  '),'counts')
+ const hasFiles=['+','~','−'].some(k=>count(k))
+ const db=r.database,changed=!!db?.Changed
+ const unavailable=r.sql&&(!db||changed&&(!db.Only||conflict))
+ const same=!hasFiles&&!changed&&!unavailable
+ const key=same?(restoring?'nothingRestore':'nothingPublish'):unavailable||r.lint?.Failed?.length?'checkNeeded':hasFiles&&changed?'chooseParts':changed?'oneDataSet':'oneFileSet'
+ $('#outcome').textContent=t(key)
+ $('#outcome').className=same?'matched':''
+ if(hasFiles){
+   const parts=[['+','added'],['~','modified'],['−','removed']].filter(([k])=>count(k))
+   add(t('siteFilesLabel')+' · '+parts.map(([k,label])=>t(label)+': '+count(k)).join(' · '),'counts')
+ }else add(t(restoring?'sameFiles':'sameZip'),'counts')
  const info=r.review||{}
- add([info.entry,r.sql&&!r.database?'database.sql':'',info.size?t('unpacked')+' '+(info.size/1048576).toFixed(2)+' MiB':''].filter(Boolean).join('  ·  '))
- const db=r.database
+ if(info.entry)detail(t('entryFile')+': '+info.entry)
+ if(info.size)detail(t('unpacked')+': '+(info.size/1048576).toFixed(2)+' MiB')
  if(db){
-   add(current.db+' · database.sql — '+t(db.Changed?'dumpDiff':'dumpSame'),'dbStatus')
-   if(db.Rows?.length)add(t('numericIDs'))
-   for(const d of db.Rows||[])add(d.Table+'   +'+d.Added+'   ~'+d.Changed+'   −'+d.Removed+'   ·   '+d.Keys.join(', '))
-   if(db.Tables?.length)add(t('insertDiff')+' — '+db.Tables.join(', '))
+   add(dbLabel(current.db)+' — '+t(changed?'diffData':'sameData'),'dbStatus')
+   if(db.Rows?.length)detail(t('numericIDs'))
+   for(const d of db.Rows||[])detail(d.Table+'   +'+d.Added+'   ~'+d.Changed+'   −'+d.Removed+'   ·   '+d.Keys.join(', '))
+   if(db.Tables?.length)detail(t('insertDiff')+' — '+db.Tables.join(', '))
    for(const v of db.Videos||[])add(v.Table+' · widget_media_video · ID '+v.ID+' — '+(v.Removed?t('videoRemoved')+' '+v.Removed:t('modified')))
-   if(db.Changed)add(t(db.Only?'dbReplace':'dbSkip'),'warning')
- }
- if(info.prefix)add(t('nested')+' — '+info.prefix)
+   if(changed&&conflict)add(t('conflictDB')+' · '+conflict,'warning')
+   else if(changed)add(t(db.Only?(restoring?'restoreRisk':'dbReplace'):(restoring?'wrongBackupDB':'dbSkip')),'warning')
+ }else if(r.sql)add(t('noTargetDB'),'warning')
+ else if(current.db)add(dbLabel(current.db)+' — '+t(restoring?'withoutSQL':'zipWithoutSQL'),'dbStatus')
+ if(info.prefix)detail(t('nested')+' — '+info.prefix)
  const config=(r.diff['~']||[]).filter(n=>/\/(\.env|\.htaccess|wp-config\.php|configuration\.php|database\.php|config\.php)$/i.test(n))
  if(config.length)add(t('modified')+' · '+config.slice(0,6).join(', '),'warning')
  const critical=deleted.filter(n=>/\/(\.env|\.htaccess|wp-config\.php|config\.php|composer\.json|index\.(php|html?))$/i.test(n))
@@ -618,7 +670,7 @@ function checklist(r){
  if(count('−')>current.overview.files/2)add(t('many'),'warning')
  const lint=r.lint
  if(lint?.Total){
-   add(t('checkedPHP')+' '+lint.Checked+'/'+lint.Total+(lint.Version?' · PHP '+lint.Version:''))
+   detail(t('checkedPHP')+' '+lint.Checked+'/'+lint.Total+(lint.Version?' · PHP '+lint.Version:''))
    if(lint.Checked<lint.Total)add(t('noLint'),'warning')
    if(lint.Failed?.length)add(t('badPHP')+' '+lint.Failed.join(', '),'failure')
  }
@@ -651,29 +703,42 @@ $('#copyError').onclick=async()=>{
 }
 async function check(data){
  if(!current)throw Error('409')
- if(data){reset();pending=data;$('#strategy').value='yes';$('#strategy').hidden=!!data.id}
+ if(data){reset();pending=data;$('#strategy').value='yes';$('#strategyBox').hidden=!!data.id}
  digest=null
  $('#publish').disabled=true
  const r=await api('check',params(),pending.file||'')
  digest={files:r.digest,database:r.database?.Only,both:r.database?.Both}
- checklist(r)
+ checklist(r,!!pending.id,metadata.conflict)
  pending.removed=r.diff['−']?.length||0
  $('#summaryBox').hidden=!r.summary
  $('#summaryBox').open=!!r.summary
  $('#summaryBody').textContent=r.summary||''
   const lines=Object.entries(r.diff).flatMap(([s,a])=>a.map(n=>s+' '+n))
- $('#filename').textContent=pending.name+' → '+$('#site').value
- const visibleLines=r.database?lines.filter(line=>line.slice(2)!=='database.sql'):lines
- $('#review pre').hidden=!!r.database&& !visibleLines.length
+ const restore=!!pending.id
+ $('#reviewTitle').textContent=t(restore?'restoreTitle':'publishTitle')
+ const source=[t('site')+': '+$('#site').value,t(restore?'versionLabel':'zipLabel')+': '+pending.name]
+ if(restore)source.push(t('createdAt')+': '+pending.date)
+ if(restore&&pending.db&&current.db!==pending.db)source.push(t('versionLabel')+' · '+dbLabel(pending.db))
+ $('#filename').textContent=source.join('\n')
+ const visibleLines=lines.filter(line=>line.slice(2)!=='database.sql')
+ $('#review pre').hidden=!visibleLines.length
+ $('#tech').open=false
+ $('#tech').hidden=!$('#techBody').childElementCount&&!visibleLines.length
  const reviewLines=r.fileDetails?.length?[t('detailsLimit'),...r.fileDetails,...['~','+','−'].flatMap(op=>visibleLines.filter(line=>line[0]===op)).slice(r.fileDetails.length)]:visibleLines
- $('#review pre').textContent=reviewLines.join('\n')||t('same')
- if(r.sql&&!current.db)$('#review pre').textContent+='\n'+t('dbSkip')
- $('#publishDB').hidden=!r.sql||!current.db
- $('#publishDB').disabled=!digest.database
- $('#publishBoth').hidden=!digest.both||!visibleLines.length
- $('#publishBoth').disabled=!!r.lint?.Failed?.length
+ $('#review pre').textContent=t('changesList')+'\n'+reviewLines.join('\n')
+ const files=visibleLines.length>0&&!r.lint?.Failed?.length
+ const db=!!digest.database&&!metadata.conflict
+ const actions=[['publish',files,'restoreFiles','filesOnly'],['publishDB',db,'restoreDB','databaseOnly'],['publishBoth',db&&files&&digest.both,'restoreBoth','both']]
+ for(const [id,show,historyLabel,zipLabel] of actions){
+   const button=$('#'+id)
+   button.hidden=button.disabled=!show
+   button.textContent=t(restore?historyLabel:zipLabel)
+ }
+ $('#cancel').textContent=t(files||db?'cancel':'closeDialog')
+ $('#liveWarning').hidden=!files&&!db
+ $('#liveWarning').textContent=t(restore?'restoreLive':'live')
  $('#changes').open=false
- $('#review').hidden=false;$('#publish').disabled=!visibleLines.length||!!r.lint?.Failed?.length
+ $('#review').hidden=false
  $('#review').scrollIntoView({block:'nearest'})
 }
 $('#strategy').onchange=()=>run(()=>check())
@@ -797,7 +862,7 @@ function preferences(){
   mark('DNS',r.DNS)
   mark('HTTP '+(r.Health.HTTP||'—'),r.Health.HTTP>=200&&r.Health.HTTP<400)
   mark('SSL',r.Health.TLS==='ok')
-  if(current?.db)mark(current.db,!metadata.conflict)
+  if(current?.db)mark(dbLabel(current.db),!metadata.conflict)
   $('#ipInfo').textContent=(r.IP?'IP · '+r.IP+'  ':'')+(!r.DNS?t('dnsHelp'):'')
   $('#certBtn').hidden=r.SSL||!r.DNS
   $('#dbTools').hidden=!!current?.db
@@ -857,10 +922,10 @@ $('#cancel').onclick=reset
 function publishScope(scope){return run(async()=>{
  if(!digest?.[scope])return
  const files=scope!=='database',db=scope!=='files'
- const question=[files?t(!pending.id&&$('#strategy').value==='yes'?'mergeFiles':'confirm')+' '+$('#site').value+'?':t('keepFiles'),db?t('confirmDB')+' '+current.db:t('keepDB')]
+ const question=[files?t(!pending.id&&$('#strategy').value==='yes'?'mergeFiles':'confirm')+' '+$('#site').value+'?':t('keepFiles'),db?dbLabel(current.db)+' · '+t(pending.id?'restoreRisk':'confirmDB'):t('keepDB')]
  if(files&&pending.removed)question.unshift(t('removeAlert')+' · '+pending.removed)
  if(db&&metadata.conflict){message(t('conflictDB')+' · '+metadata.conflict,true);return}
- if(!await ask(pending.id?'restore':'publish',question.join('\n')))return
+ if(!await ask(pending.id?({files:'restoreFiles',database:'restoreDB',both:'restoreBoth'})[scope]:'publish',question.join('\n')))return
  message(t('publishing'),false,true)
  const result=await api('publish',{...params(),scope,sql:db?'yes':'no',digest:digest[scope]},pending.file||'')
  try{await load()}catch(e){

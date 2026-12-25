@@ -226,3 +226,17 @@ body.busy #decision button{opacity:1}
 .actions #walk{margin:0}
 .actions #walk p{padding:0;margin:.65em 0}
 .actions #walk button{width:auto;margin:0}
+
+#info,#filename{white-space:pre-line;overflow-wrap:anywhere}
+#filename{max-width:100%;line-height:1.7}
+#strategyBox,#review>details,#outcome,#liveWarning{width:calc(100% - 32px);margin:0 16px 14px;overflow-wrap:anywhere}
+#strategyBox select{display:block;margin:6px 0 0}
+#outcome{font-weight:600;background:#263e4c;border-left:3px solid var(--blue);padding:10px 12px}
+#outcome.matched{background:#203e36;color:#97eacd;border-left-color:var(--green)}
+#review #checklist{padding-top:0}
+#review #checklist .dbStatus{margin-top:6px;padding:0;border:0;color:#ddd;font-weight:400}
+#review details summary{cursor:pointer;color:#9cd8ff}
+#techBody{margin-top:10px;white-space:pre-wrap}
+#techBody p{margin:4px 0}
+#versions .row div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+#versions .row span{color:#c5c5c5;font-size:13px}
