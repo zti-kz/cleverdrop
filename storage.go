@@ -40,7 +40,7 @@ type project struct {
 	User, Domain, DB string
 	Demo             bool
 }
-type version struct{ ID, Date, DB string }
+type version struct{ ID, Date, DB, Label string }
 
 var sample = site{"public_html/index.html": []byte("<!doctype html><meta charset=utf-8><title>Portfolio</title><link rel=stylesheet href=style.css><h1>My portfolio</h1>"), "public_html/style.css": []byte("body{font:24px system-ui;color:#06418a;margin:10%}")}
 var stateDir = base
@@ -143,7 +143,8 @@ func (p project) history() ([]version, error) {
 		if e != nil {
 			continue
 		}
-		v = append(v, version{id, ts.Format(time.RFC3339), db})
+		label, _ := os.ReadFile(filepath.Join(p.dir(), id+".label"))
+		v = append(v, version{id, ts.Format(time.RFC3339), db, string(label)})
 	}
 	slices.Reverse(v)
 	return v, nil

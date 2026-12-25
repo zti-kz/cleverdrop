@@ -41,14 +41,6 @@ func panelRun(ctx context.Context, command string, args ...string) bool {
 	c.WaitDelay = 2 * time.Second
 	return c.Run() == nil
 }
-func versions(ctx context.Context) []string {
-	b, e := output(exec.CommandContext(ctx, hbin+"list-web-templates-backend", "json"), 65536)
-	var list []string
-	if e != nil || json.Unmarshal(b, &list) != nil {
-		return nil
-	}
-	return slices.DeleteFunc(list, func(v string) bool { return !phpTemplate.MatchString(v) })
-}
 func forceStatus(ctx context.Context, p project) string {
 	b, e := output(exec.CommandContext(ctx, hbin+"list-web-domain", p.User, p.Domain, "json"), 128<<10)
 	var rows map[string]record
@@ -79,9 +71,9 @@ type management struct {
 type receipt struct {
 	IP, Domain, DB, Password, Login, AdminPassword string
 	Completed, Failed                              []string
-	PHP                                            []string
-	DNS, Force, SSL                                bool
-	Health                                         *siteHealth
+
+	DNS, Force, SSL bool
+	Health          *siteHealth
 }
 
 func (r *receipt) step(name string, ok bool) bool {
@@ -281,11 +273,15 @@ func manage(w http.ResponseWriter, req *http.Request, c catalog, p project) {
 			row.Force = forceStatus(ctx, p)
 			r.IP = row.IP
 			r.DNS = dnsOK(ctx, p, row)
-			r.PHP = versions(ctx)
+
 			r.SSL = row.SSL == "yes"
 			r.Force = row.Force == "yes"
 			r.Health = probeSite(p, "", invalid)
 		case "cert":
+			if row.SSL == "yes" {
+				reject()
+				return
+			}
 			row.Force = forceStatus(ctx, p)
 			r.cert(ctx, p, row, m.Force)
 		case "redirect":
@@ -298,15 +294,14 @@ func manage(w http.ResponseWriter, req *http.Request, c catalog, p project) {
 				command = "add-web-domain-ssl-force"
 			}
 			r.step("forceHTTPS", panelRun(ctx, command, p.User, p.Domain))
-		case "php":
-			if !slices.Contains(versions(ctx), m.PHP) {
-				reject()
-				return
-			}
-			r.step("changePHP", panelRun(ctx, "change-web-domain-backend-tpl", p.User, p.Domain, m.PHP))
 		case "cache":
 			r.step("clearCache", panelRun(ctx, "purge-nginx-cache", p.User, p.Domain, "no"))
 		case "newDB":
+			bound, err := p.binding()
+			if err != nil || bound != "" || detectedDB(p, c) != "" {
+				reject()
+				return
+			}
 			r.addDB(ctx, p)
 		default:
 			reject()

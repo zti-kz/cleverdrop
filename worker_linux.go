@@ -129,7 +129,7 @@ func work(mode, dir string) error {
 		if e != nil {
 			return e
 		}
-		if _, e = io.WriteString(f, instructions); e != nil {
+		if _, e = io.WriteString(f, instructions+"CleverDrop-Site: "+filepath.Base(dir)+"\n"); e != nil {
 			return e
 		}
 		return z.Close()

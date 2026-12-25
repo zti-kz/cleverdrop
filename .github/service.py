@@ -40,14 +40,15 @@ for bad in ["drop.test","lesson.test","../outside","bad-.test","panel.test:8083"
 manage("unknown.test","cert",403)
 manage("lesson.test","php",403,php="default")
 settings=manage("lesson.test","settings")
-assert settings["PHP"]==["PHP-8_2"] and settings["Force"],settings
+assert "PHP" not in settings and settings["Force"],settings
 made=manage("fresh.test","create",kind="php")
 assert not made["Failed"] and made["Login"]==made["DB"] and made["Password"],made["Failed"]
 assert call("metadata?site=fresh.test")["db"]==made["DB"]
 folder=Path("/home/cdstudent/web/fresh.test/public_html")
 assert (folder/"index.php").owner()=="cdstudent"
 assert made["Login"] in (folder/"database.php").read_text()
-assert manage("fresh.test","php",php="PHP-8_2")["Completed"]==["changePHP"]
+manage("fresh.test","php",403,php="PHP-8_2")
+manage("fresh.test","newDB",403)
 assert manage("fresh.test","cache")["Completed"]==["clearCache"]
 # The fixture uses the current account, a local HTTP endpoint and a disposable MariaDB.
 assert manage("fresh.test","address")["IP"]=="192.0.2.4"
@@ -150,3 +151,28 @@ publish(q+"&sql=yes&rev="+state["rev"]+"&version="+state["history"][0]["ID"], b"
 assert index.read_text().strip()=="demo"
 assert call("state"+q)["rev"] == rev
 print("Student export, file + SQL publish and rollback verified")
+
+assert b"CleverDrop-Site: lesson.test" in source.read("PROJECT.md")
+params=q+"&rev="+rev
+call("checkpoint"+params,"До правки".encode())
+assert call("state"+q)["history"][0]["Label"]=="До правки"
+for domain in ["other.test","lesson.test"]:
+    patch=io.BytesIO()
+    with zipfile.ZipFile(patch,"w") as z:
+        z.writestr("PROJECT.md","CleverDrop-Site: "+domain)
+        z.writestr("CHANGES.md","New CSS")
+        z.writestr("assets/theme.css","body{}")
+    data=patch.getvalue()
+    if domain!="lesson.test":
+        call("check"+params+"&merge=yes",data,code=421)
+        continue
+    call("check"+params,data,code=400)
+    result=call("check"+params+"&merge=yes",data)
+    assert result["summary"]=="New CSS" and not result["diff"].get("−")
+    publish(params+"&merge=yes",data)
+    assert (index.parent/"assets/theme.css").read_text()=="body{}"
+    assert index.read_text().strip()=="demo" and not (index.parent/"CHANGES.md").exists()
+    state=call("state"+q)
+    publish(q+"&rev="+state["rev"]+"&version="+state["history"][1]["ID"],b"")
+    assert call("state"+q)["rev"]==rev
+print("Live merge, site identity, named checkpoint and restore OK")

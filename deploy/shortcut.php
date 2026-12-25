@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!/^\/list\/updates(?:\/index\.php|\/)?$/.test(location.pathname)) return;
     const table = document.querySelector('.units-table.js-units-container');
     if (!table || document.getElementById('cleverdrop-package')) return;
+    const platform = <?= json_encode(trim((string)@file_get_contents('/opt/cleverdrop-panel/platform')),JSON_HEX_TAG) ?>;
     const current = <?= json_encode($cd_current,JSON_HEX_TAG) ?>;
     const latest = <?= json_encode($cd_latest,JSON_HEX_TAG) ?>;
     const state = <?= json_encode(trim((string)@file_get_contents('/opt/cleverdrop-panel/status')),JSON_HEX_TAG) ?>;
@@ -32,7 +33,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const off=document.querySelector('.toolbar-buttons a[href*="/add/cron/autoupdate/"]');
     if(current && (auto||off))description.append(' · '+(auto?text('Автообновление вкл.','Автожаңарту қосулы','Auto-update on'):text('Автообновление выкл.','Автожаңарту өшірулі','Auto-update off')));
     const update=!!current&&!!latest&&<?= json_encode(version_compare(ltrim($cd_latest,'v'),ltrim($cd_current,'v'),'>')) ?>;
-    cell((current||'—')+(update?' → '+latest:''),'u-text-center-desktop');
+    cell((current||'—')+(current&&platform?'+'+platform:'')+(update?' → '+latest:''),'u-text-center-desktop');
     const status=cell('','u-text-center-desktop');
     const icon=document.createElement('i');
     const running=state==='running';

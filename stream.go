@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,7 @@ const wireLimit = 530 << 20
 const fileLimit = 50000
 
 var tooBig = errors.New("project limit")
+var wrongSite = errors.New("different project domain")
 var dbError = errors.New("database unavailable")
 
 type manifest struct {
@@ -65,7 +67,7 @@ func inspect(f *os.File, index bool, dest string) (manifest, []byte, error) {
 	if e != nil {
 		return m, nil, invalid
 	}
-	if len(z.File) > fileLimit+2 {
+	if len(z.File) > fileLimit+3 {
 		return m, nil, tooBig
 	}
 	prefix := container(z)
@@ -93,7 +95,7 @@ func inspect(f *os.File, index bool, dest string) (manifest, []byte, error) {
 		if !item.Mode().IsRegular() {
 			return m, nil, invalid
 		}
-		if n == note {
+		if n == note || n == changeNote {
 			continue
 		}
 		if !wrapped && n != dumpName {
@@ -169,9 +171,7 @@ func (p project) capture(archive *os.File, stage func(string)) (manifest, error)
 			m, _, e = inspect(archive, false, "")
 		}
 	}
-	if archive == nil {
-		m.originalSQL = sql
-	}
+	m.originalSQL = sql
 	return m, e
 }
 func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stage func(string)) {
@@ -194,7 +194,8 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 	}
 	var backup *os.File
 	var e error
-	if mode == "publish" || mode == "export" {
+	merge := q.Get("merge") == "yes" && q.Get("version") == "" && (mode == "check" || mode == "publish")
+	if mode == "publish" || mode == "export" || mode == "checkpoint" || merge {
 		backup, e = os.CreateTemp(p.dir(), ".snapshot-")
 		if e != nil {
 			fail(507)
@@ -241,6 +242,23 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		fail(409)
 		return
 	}
+	if mode == "checkpoint" {
+		label, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 512))
+		name := strings.TrimSpace(string(label))
+		if err != nil || name == "" || len([]rune(name)) > 80 || strings.ContainsAny(name, "\r\n") {
+			fail(400)
+			return
+		}
+		id := time.Now().UTC().Format("20060102T150405.000000000") + "-" + p.DB
+		if backup.Sync() != nil || p.store(id+".label", []byte(name)) != nil || os.Rename(backup.Name(), filepath.Join(p.dir(), id+".zip")) != nil {
+			os.Remove(filepath.Join(p.dir(), id+".label"))
+			fail(507)
+			return
+		}
+		p.prune(hist)
+		answer(w, true)
+		return
+	}
 	withDB := q.Get("sql") == "yes"
 	var file *os.File
 	if id := q.Get("version"); id != "" {
@@ -267,7 +285,25 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			return
 		}
 	}
-	next, sql, e := inspect(file, q.Get("version") == "", "")
+	next, sql, e := inspect(file, q.Get("version") == "" && !merge, "")
+	var summary string
+	if e == nil && q.Get("version") == "" {
+		summary, e = projectNotes(file, p.Domain)
+		if e == wrongSite {
+			fail(421)
+			return
+		}
+	}
+	if e == nil && merge {
+		combined, err := overlay(backup, file, next)
+		if err != nil {
+			report(err)
+			return
+		}
+		defer dispose(combined)
+		file = combined
+		next, sql, e = inspect(file, true, "")
+	}
 	if e != nil {
 		if errors.Is(e, tooBig) {
 			fail(413)
@@ -335,6 +371,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 					return err
 				}
 			}
+			p.clearCache()
 			health = probeSite(p, before, logErr)
 			if !failedRelease(baseline, health) {
 				return nil
@@ -351,6 +388,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 					health.RollbackFailed = true
 				}
 			}
+			p.clearCache()
 			return rollback
 		}
 		if withDB && !bytes.Equal(old.Hashes[dumpName], next.Hashes[dumpName]) {
@@ -364,14 +402,26 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			report(e)
 			return
 		}
-		for len(hist) >= 5 {
-			os.Remove(filepath.Join(p.dir(), hist[len(hist)-1].ID+".zip"))
-			hist = hist[:len(hist)-1]
-		}
+		p.prune(hist)
 		if errors.Is(e, rollback) {
 			health.RolledBack = !health.RollbackFailed
 		}
 		log.Print("published ", p.User, " ", p.Domain, " sql=", withDB)
 	}
-	answer(w, map[string]any{"fileDetails": fileSummary(diff, old, next, ranges), "diff": diff, "digest": digest, "sql": len(sql) > 0, "database": database, "review": info, "lint": lint, "health": health})
+	answer(w, map[string]any{"summary": summary, "fileDetails": fileSummary(diff, old, next, ranges), "diff": diff, "digest": digest, "sql": len(sql) > 0, "database": database, "review": info, "lint": lint, "health": health})
+}
+
+func (p project) prune(hist []version) {
+	for len(hist) >= 5 {
+		id := hist[len(hist)-1].ID
+		os.Remove(filepath.Join(p.dir(), id+".zip"))
+		os.Remove(filepath.Join(p.dir(), id+".label"))
+		hist = hist[:len(hist)-1]
+	}
+}
+
+func (p project) clearCache() {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	panelRun(ctx, "purge-nginx-cache", p.User, p.Domain, "no")
 }

@@ -1,5 +1,26 @@
 const $=s=>document.querySelector(s)
 const strings={
+stable:["Публикация на действующий сайт, частичные ZIP, отчёт ИИ и именованные точки восстановления.", "Жұмыс істейтін сайтқа жариялау, ішінара ZIP, ЖИ есебі және атаулы қалпына келтіру нүктелері.", "Live publishing, partial ZIPs, AI notes and named restore points."],
+statusTools:["Дополнительные инструменты", "Қосымша құралдар", "More tools"],
+savePoint:["Сохранить версию", "Нұсқаны сақтау", "Save version"],
+pointName:["Название версии. Хранятся последние 5 копий, включая автоматические.", "Нұсқа атауы. Автоматты көшірмелермен бірге соңғы 5 нұсқа сақталады.", "Version name. Only the last 5 backups are kept, including automatic backups."],
+mergeFiles:["Обновить файлы из ZIP, остальные сохранить", "ZIP файлдарын жаңарту, қалғанын сақтау", "Update files from ZIP and keep all others"],
+replaceFiles:["Полностью заменить файлы сайта", "Сайт файлдарын толық ауыстыру", "Replace all website files"],
+removeAlert:["Будут удалены файлы, которых нет в ZIP. Количество", "ZIP ішінде жоқ файлдар жойылады. Саны", "Files missing from ZIP will be deleted. Count"],
+aiNotes:["Описание из CHANGES.md · проверьте по списку ниже", "CHANGES.md сипаттамасын төмендегі тізіммен салыстырыңыз", "Notes from CHANGES.md · verify against changes below"],
+notesPrompt:["Добавь в корень ZIP файл CHANGES.md с кратким описанием изменений без паролей. Сохрани метку домена в PROJECT.md.", "ZIP түбіріне құпиясөзсіз өзгерістер тізімін CHANGES.md файлына жаз. PROJECT.md домен белгісін сақта.", "Include CHANGES.md at ZIP root with a short summary and no credentials. Keep the domain marker in PROJECT.md."],
+421:["В PROJECT.md указан другой домен. Проверьте сайт и архив.", "PROJECT.md ішінде басқа домен. Сайт пен архивті тексеріңіз.", "PROJECT.md specifies a different domain. Check the site and ZIP."],
+conflictDB:["В конфигурации сайта указана другая база. Проверьте выбор перед публикацией", "Сайтта басқа дерекқор көрсетілген. Таңдауды тексеріңіз", "Site configuration uses a different database. Check your selection"],
+guide:["Как обновить сайт", "Сайтты қалай жаңарту керек", "How to update a site"],
+nextStep:["Далее", "Келесі", "Next"],
+guide1:["Скачайте ZIP. Сохраните оригинал и проверьте, нет ли паролей и личных данных перед передачей ИИ.", "ZIP жүктеп алыңыз. Түпнұсқаны сақтап, ЖИ-ге бермес бұрын құпия деректерді тексеріңіз.", "Download a ZIP. Keep the original and check for credentials and private data before sharing."],
+guide2:["Выберите задачу, скопируйте запрос и отправьте его с архивом в чат с ИИ.", "Тапсырманы таңдап, сұрауды көшіріп, архивпен бірге ЖИ-ге жіберіңіз.", "Choose a task and send the copied prompt and ZIP to your AI chat."],
+guide3:["Загрузите ZIP и сравните изменения. По умолчанию остальные файлы сохранятся. Публикация сразу изменит действующий сайт.", "ZIP жүктеп, өзгерістерді тексеріңіз. Өзге файлдар сақталады. Жариялау бірден сайтты өзгертеді.", "Upload the ZIP and review changes. Other files are kept by default. Publishing changes the live site immediately."],
+guide4:["Проверьте сайт после публикации. Если что-то не так, откройте историю и восстановите предыдущую версию.", "Сайтты тексеріңіз. Қажет болса, тарихтан бұрынғы нұсқаны қалпына келтіріңіз.", "Check the live site. If needed, restore the previous version from history."],
+taskLang:["Переведи сайт, сохранив структуру, ссылки и оформление.", "Құрылымын, сілтемелерін және дизайнын сақтап, сайтты аудар.", "Translate the site while preserving layout and links."],
+taskForm:["Добавь форму обратной связи с проверкой полей и защитой от спама.", "Өрістерді тексеретін және спамнан қорғайтын байланыс формасын қос.", "Add a contact form with validation and spam protection."],
+live:["Публикация сразу изменит действующий сайт.", "Жариялау сайтты бірден өзгертеді.", "Publishing changes the live site immediately."],
+
 releaseStatusOnly:['В списке обновлений HestiaCP остались версия и статус. Ручной запуск доступен в CleverDrop.','HestiaCP жаңартулар тізімінде нұсқа мен күй көрсетіледі. Қолмен жаңарту CleverDrop ішінде қолжетімді.','HestiaCP lists the version and status. Start manual updates in CleverDrop.'],
 releasePackages:['CleverDrop в списке обновлений HestiaCP. Автообновление по настройке панели.','CleverDrop HestiaCP жаңартулар тізімінде. Панель баптауы бойынша автоматты жаңарту.','CleverDrop in HestiaCP Updates with automatic updates following panel policy.'],
 releaseCrown:['Поиск по доменам, возврат по короне и анимация обновления.','Тәж арқылы әкімші панеліне оралу және жаңарту анимациясы.','Crown shortcut to return to the admin dashboard and animated update progress.'],
@@ -36,8 +57,6 @@ autoDB:["База определена по файлам сайта", "Дере�
 numericIDs:["Строки по числовому ключу первого столбца", "Бірінші бағанның сандық кілті бойынша жолдар", "Rows by numeric first-column key"],
 undoGood:["Новая версия вызвала ошибку. Предыдущая версия возвращена.", "Жаңа нұсқада қате бар. Алдыңғы нұсқа қалпына келтірілді.", "New version failed. Previous version restored."],
 undoBad:["Ошибка восстановления файлов. Проверьте резервную копию.", "Файлдар қалпына келмеді. Көшірмені тексеріңіз.", "File rollback failed. Check your backup."],
-beforeShot:["До публикации", "Жариялауға дейін", "Before"],
-afterShot:["Из архива", "Архивтен", "After"],
 ipMissing:["IP недоступен. Проверьте адрес в HestiaCP.", "IP қолжетімсіз. HestiaCP мекенжайын тексеріңіз.", "IP unavailable. Check HestiaCP."],
 dnsSet:["Укажите этот IP в A-записи домена. Для поддомена создайте отдельную A-запись. Проверьте AAAA.", "Доменнің A жазбасына осы IP мекенжайын енгізіңіз. Ішкі доменге жеке A жазбасын қосыңыз. AAAA тексеріңіз.", "Point the domain’s A record to this IP. Add a separate A record for a subdomain. Check AAAA."],
 detailsLimit:["Размер до и после, диапазон строк L и фрагменты SHA-256. Подробности для первых 300 файлов.", "Алдыңғы және кейінгі өлшем, жол аралығы, SHA-256 үзінділері. Алғашқы 300 файл.", "Before and after sizes, line ranges and SHA-256 prefixes for the first 300 files."],
@@ -51,7 +70,7 @@ dnsHelp:["Направьте DNS-запись A на IP сервера. Пров
 siteKind:["Начальное содержимое", "Бастапқы мазмұн", "Starter site"],
 blankSite:["Пустая страница для загрузки ZIP", "ZIP жүктеуге арналған бос бет", "Blank page for ZIP upload"],
 newDB:["Создать и привязать базу", "Дерекқор құру және байланыстыру", "Create and link database"],
-settings:["Настройки сайта", "Сайт баптаулары", "Site settings"],
+settings:["Состояние сайта","Сайт күйі","Site health"],
 cert:["Выпустить SSL", "SSL алу", "Issue SSL"],
 renewSSL:["Перевыпустить SSL", "SSL жаңарту", "Reissue SSL"],
 changePHP:["Сменить PHP", "PHP ауыстыру", "Change PHP"],
@@ -66,12 +85,6 @@ domainCheck:["Проверка каталога сайта", "Сайт бума�
 starter:["Начальные файлы", "Бастапқы файлдар", "Starter files"],
 certHelp:["Проверьте DNS, доступность порта 80 и журнал Let's Encrypt в HestiaCP.", "DNS, 80 портын және HestiaCP ішіндегі Let's Encrypt журналын тексеріңіз.", "Check DNS, port 80 and the Let's Encrypt log in HestiaCP."],
 panelHelp:["Проверьте доступность функции, лимиты и журнал HestiaCP.", "Мүмкіндікті, шектеулерді және HestiaCP журналын тексеріңіз.", "Check feature availability, quotas and HestiaCP logs."],
-preview:["Предпросмотр", "Алдын ала қарау", "Preview"],
-previewNote:["Снимок страницы из ZIP с временной базой. Внешние ресурсы отключены. Введите путь, например /about/.", "Уақытша дерекқормен ZIP бетінің суреті. Сыртқы ресурстар өшірулі. Жолды енгізіңіз, мысалы /about/.", "Page snapshot from the ZIP with a temporary database. External resources are offline. Enter a path such as /about/."],
-render:["Показать", "Көрсету", "Render"],
-enablePreview:["Для предпросмотра администратору нужен Docker и команда cleverdrop preview-enable", "Алдын ала қарау үшін әкімшіге Docker және cleverdrop preview-enable командасы қажет", "An administrator must install Docker and run cleverdrop preview-enable"],
-previewBusy:["Предпросмотр занят. Попробуйте через минуту.", "Алдын ала қарау бос емес. Бір минуттан кейін қайталаңыз.", "Preview is busy. Try again in a minute."],
-previewFailed:["Не удалось создать снимок. Проверьте путь, ZIP и доступную память.", "Сурет жасалмады. Жолды, ZIP пен жадты тексеріңіз.", "Snapshot failed. Check the path, ZIP and available memory."],
 customTask:["Своя задача", "Өз тапсырмам", "Custom task"],
 taskNew:["Создай сайт с нуля.", "Сайтты нөлден құр.", "Build a website from scratch."],
 taskDesign:["Обнови дизайн, сохранив функции.", "Функцияларды сақтап, дизайнды жаңарт.", "Redesign the site and preserve functionality."],
@@ -363,6 +376,7 @@ async function sites(preferred,target=$('#owner').value){
  files.onclick=()=>openTool('files')
  $('#panelDB').onclick=()=>openTool('database')
  function openTool(tool){return run(async()=>{
+   $('#preferences').close()
    const tab=window.open('about:blank','_blank')
    if(!tab)throw Error('popup')
    tab.opener=null
@@ -398,6 +412,7 @@ async function sites(preferred,target=$('#owner').value){
 $('#closeLogs').ariaLabel=t('closeDialog')
 $('#logs').onclose=()=>$('#logText').textContent=''
 $('#errors').onclick=()=>run(async()=>{
+ $('#preferences').close()
  const result=await api('logs')
  $('#logDomain').textContent=$('#site').value+' · '+t('logNote')
  $('#logText').textContent=result.lines||t('emptyLog')
@@ -431,9 +446,14 @@ async function load(){
   }
  }
  $('#db').value=meta.db
+ $('#dbBox').hidden=!!meta.db&&!meta.conflict||$('#db').options.length<2
+ $('#dbConflict').hidden=!meta.conflict
+ $('#dbConflict').textContent=t('conflictDB')+' · '+meta.conflict
  $('#info').textContent=t('files')+(meta.db?' + '+meta.db:'')
  current=await api('state')
  $('#choose').disabled=false
+ $('#savePoint').hidden=$('#files').hidden
+ if(!localStorage.cdIntro && !accountNames.length)startGuide()
  if(current.bytes)$('#info').textContent+=' · '+(current.bytes/1048576).toFixed(1)+' MiB'
  const details=current.overview
  if(meta.detected)message(t('autoDB')+' · '+meta.db)
@@ -442,13 +462,33 @@ async function load(){
  for(const v of current.history){
    const b=document.createElement('button'),row=document.createElement('div')
    row.className='row'
-   row.textContent=new Date(v.Date).toLocaleString(document.documentElement.lang)+' · '+(v.DB||t('none'))
+   row.textContent=(v.Label?v.Label+" · ":"")+new Date(v.Date).toLocaleString(document.documentElement.lang)+' · '+(v.DB||t('none'))
    b.textContent=t('restore')
    b.onclick=()=>run(()=>check({id:v.ID,name:row.firstChild.textContent}))
    row.append(b);$('#versions').append(row)
  }
 }
-function params(){return {rev:current.rev,version:pending.id||'',sql:'no'}}
+let guideStep=1
+function startGuide(){
+ guideStep=1;$('#walk').hidden=false;localStorage.cdIntro='1';guideText()
+}
+function guideText(){
+ $('#stepNo').textContent=t('guide')+' · '+guideStep+'/4'
+ $('#stepText').textContent=t('guide'+guideStep)
+ $('#continueGuide').hidden=guideStep===4
+}
+$('#guide').onclick=startGuide
+$('#continueGuide').onclick=()=>{guideStep++;guideText()}
+$('#skipGuide').onclick=()=>$('#walk').hidden=true
+$('#savePoint').onclick=()=>run(async()=>{
+ const label=prompt(t('pointName'))?.trim()
+ if(!label)return
+ if([...label].length>80){message(t('pointName')+' · max 80',true);return}
+ message(t('please')+' · '+t('savePoint'),false,true)
+ await api('checkpoint',{rev:current.rev},label)
+ await load();$('#changes').open=true;message(t('done'))
+})
+function params(){return {merge:pending.id?'no':$('#strategy').value,rev:current.rev,version:pending.id||'',sql:'no'}}
 function checklist(r){
  const box=$('#checklist')
  box.replaceChildren()
@@ -471,6 +511,8 @@ function checklist(r){
    if(db.Changed)add(t(db.Only?'dbReplace':'dbSkip'),'warning')
  }
  if(info.prefix)add(t('nested')+' — '+info.prefix)
+ const config=(r.diff['~']||[]).filter(n=>/\/(\.env|\.htaccess|wp-config\.php|configuration\.php|database\.php|config\.php)$/i.test(n))
+ if(config.length)add(t('modified')+' · '+config.slice(0,6).join(', '),'warning')
  const critical=deleted.filter(n=>/\/(\.env|\.htaccess|wp-config\.php|config\.php|composer\.json|index\.(php|html?))$/i.test(n))
  if(critical.length)add(t('important')+' — '+critical.slice(0,6).join(', '),'warning')
  if(count('−')>current.overview.files/2)add(t('many'),'warning')
@@ -505,12 +547,17 @@ $('#copyError').onclick=async()=>{
 }
 async function check(data){
  if(!current)throw Error('409')
- if(data){reset();pending=data}
+ if(data){reset();pending=data;$('#strategy').value='yes';$('#strategy').hidden=!!data.id}
+ digest=null
  $('#publish').disabled=true
  const r=await api('check',params(),pending.file||'')
  digest={files:r.digest,database:r.database?.Only,both:r.database?.Both}
  checklist(r)
- const lines=Object.entries(r.diff).flatMap(([s,a])=>a.map(n=>s+' '+n))
+ pending.removed=r.diff['−']?.length||0
+ $('#summaryBox').hidden=!r.summary
+ $('#summaryBox').open=!!r.summary
+ $('#summaryBody').textContent=r.summary||''
+  const lines=Object.entries(r.diff).flatMap(([s,a])=>a.map(n=>s+' '+n))
  $('#filename').textContent=pending.name+' → '+$('#site').value
  const visibleLines=r.database?lines.filter(line=>line.slice(2)!=='database.sql'):lines
  $('#review pre').hidden=!!r.database&& !visibleLines.length
@@ -522,9 +569,10 @@ async function check(data){
  $('#publishBoth').hidden=!digest.both||!visibleLines.length
  $('#publishBoth').disabled=!!r.lint?.Failed?.length
  $('#changes').open=false
- $('#showPreview').hidden=!pending.file||$('#files').hidden;$('#review').hidden=false;$('#publish').disabled=!visibleLines.length||!!r.lint?.Failed?.length
+ $('#review').hidden=false;$('#publish').disabled=!visibleLines.length||!!r.lint?.Failed?.length
  $('#review').scrollIntoView({block:'nearest'})
 }
+$('#strategy').onchange=()=>run(()=>check())
 const buttonAction=(action,options={},site=$('#site').value)=>api('manage',{site},JSON.stringify({action,...options}))
 function receipt(r){
  $('#receiptTitle').textContent=r.Domain
@@ -624,70 +672,30 @@ function preferences(){
   mark('DNS',r.DNS)
   mark('HTTP '+(r.Health.HTTP||'—'),r.Health.HTTP>=200&&r.Health.HTTP<400)
   mark('SSL',r.Health.TLS==='ok')
-  mark(current?.db||t('none'),!!current?.db)
+  if(current?.db)mark(current.db,!metadata.conflict)
   $('#ipInfo').textContent=(r.IP?'IP · '+r.IP+'  ':'')+(!r.DNS?t('dnsHelp'):'')
-  $('#redirect').checked=r.Force
-  $('#redirect').disabled=!r.SSL
-  $('#certBtn').textContent=t(r.SSL?'renewSSL':'cert')
-  fill('#phpSelect',r.PHP||[])
-  $('#phpSelect').value=metadata.backend||''
-  $('#phpBtn').disabled=!r.PHP?.length
-  $('#settingsDB').hidden=$('#panelDB').hidden
+  $('#certBtn').hidden=r.SSL||!r.DNS
+  $('#dbTools').hidden=!!current?.db
+  $('#moreTools').open=false
+  if(r.Health.Errors?.length)$('#ipInfo').textContent+=' · '+r.Health.Errors.join(', ')
   $('#preferences').showModal()
  })
 }
 $('#settings').onclick=preferences
 $('#retest').onclick=()=>{$('#preferences').close();preferences()}
-for(const [a,b] of [['settingsFiles','files'],['settingsDB','panelDB']]){
- $('#'+a).onclick=()=>{$('#preferences').close();$('#'+b).click()}
-}
+$('#settingsFiles').onclick=()=>{$('#preferences').close();$('#files').click()}
 function applySetting(action,opts={},detail=''){
  if(!confirm(t(({redirect:'forceHTTPS',php:'changePHP',cache:'clearCache'})[action]||action)+' · '+$('#site').value+detail+'?'))return false
  $('#preferences').close();changeSite(action,opts);return true
 }
-$('#certBtn').onclick=()=>applySetting('cert',{force:$('#redirect').checked})
-$('#redirect').onchange=e=>{
- const force=e.target.checked
- if(!applySetting('redirect',{force},' · '+(force?'ON':'OFF')))e.target.checked=!force
-}
-$('#phpBtn').onclick=()=>{const php=$('#phpSelect').value;if(php)applySetting('php',{php},' · '+php)}
+$('#certBtn').onclick=()=>applySetting('cert',{force:true})
 $('#purge').onclick=()=>applySetting('cache')
 $('#addDB').onclick=()=>applySetting('newDB',{},' · '+t('bindHint'))
-let oldURL,shotURL
-function clearShot(){
- if(oldURL)URL.revokeObjectURL(oldURL)
- oldURL=null;$('#oldShot').removeAttribute('src')
- if(shotURL)URL.revokeObjectURL(shotURL)
- shotURL=null;$('#shot').removeAttribute('src')
-}
-$('#snapshot').onclose=clearShot
-function renderShot(){
- run(async()=>{
-  if(!pending?.file)return
-  message(t('please')+'\n'+t('preview'),false,true)
-  const response=await fetch(url('preview',{path:$('#route').value,mobile:$('#device').value}),{method:'POST',headers:{'X-CleverDrop':'1'},body:pending.file})
-  if(!response.ok){
-   if(response.status===401)throw Error('401')
-   message(t(response.status===501?'enablePreview':response.status===429?'previewBusy':'previewFailed'),true)
-   return
-  }
-  shotURL=URL.createObjectURL(await response.blob())
-  $('#shot').src=shotURL
-   message(t('please')+'\n'+t('beforeShot'),false,true)
-   const prior=await fetch(url('preview',{path:$('#route').value,mobile:$('#device').value,before:'yes',rev:current.rev}),{method:'POST',headers:{'X-CleverDrop':'1'},body:''})
-   $('#oldShot').hidden=!prior.ok
-   $('#oldShot').previousElementSibling.textContent=t('beforeShot')+(prior.ok?'':' · '+t(prior.status===409?'409':'previewFailed'))
-   if(prior.ok){oldURL=URL.createObjectURL(await prior.blob());$('#oldShot').src=oldURL}
-  $('#snapshot').showModal()
- })
-}
-$('#showPreview').onclick=()=>{$('#route').value='/';renderShot()}
-$('#renderForm').onsubmit=e=>{e.preventDefault();$('#snapshot').close();renderShot()}
 $('#task').onchange=()=>{$('#manualPrompt').hidden=true}
 function taskText(){
  const task=$('#task').value
  const stack=[current?.overview?.stack,metadata.backend,current?.db?'MariaDB':''].filter(Boolean).join(' · ')
- return t('prompt').replace(/\n\n([^\n]+)$/,(_,last)=>'\n\n'+(stack?stack+'\n':'')+last)+(task?t(task)+' ':'')
+ return t('notesPrompt')+'\n'+t('prompt').replace(/\n\n([^\n]+)$/,(_,last)=>'\n\n'+(stack?stack+'\n':'')+last)+(task?t(task)+' ':'')
 }
 
 $('#site').onchange=()=>run(async()=>{
@@ -723,6 +731,8 @@ function publishScope(scope){return run(async()=>{
  if(!digest?.[scope])return
  const files=scope!=='database',db=scope!=='files'
  const question=[files?t('confirm')+' '+$('#site').value+'?':t('keepFiles'),db?t('confirmDB')+' '+current.db:t('keepDB')]
+ if(files&&pending.removed)question.unshift(t('removeAlert')+' · '+pending.removed)
+ if(db&&metadata.conflict){message(t('conflictDB')+' · '+metadata.conflict,true);return}
  if(!confirm(question.join('\n')))return
  message(t('publishing'),false,true)
  const result=await api('publish',{...params(),scope,sql:db?'yes':'no',digest:digest[scope]},pending.file||'')

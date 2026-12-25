@@ -35,14 +35,10 @@ case ${1:-install} in
     echo "Failed checks: $failures"
     exit "$((failures>0))" ;;
   ssh-check) exec /usr/bin/python3 -I /opt/cleverdrop/ssh_check.py ;;
-  preview-enable)
-    [[ $EUID == 0 ]] || fail 'Run as root'
-    [[ -x /usr/bin/docker ]] || fail 'Docker Engine required for preview'
-    exec /usr/bin/docker build --pull -t cleverdrop-preview:1 /opt/cleverdrop/preview ;;
   version) cat /opt/cleverdrop/VERSION; exit ;;
   update) [[ -s $cfg/server ]] || fail 'CleverDrop configuration not found';;
   install|panel-install|panel-enable) ;;
-  *) fail 'Usage: cleverdrop [install|update|version|doctor|status|logs|preview-enable|ssh-check|panel-enable DOMAIN]' ;;
+  *) fail 'Usage: cleverdrop [install|update|version|doctor|status|logs|ssh-check|panel-enable DOMAIN]' ;;
 esac
 [[ $EUID == 0 && -s /etc/hestiacp/hestia.conf ]] || fail 'Run as root on HestiaCP'
 command -v git >/dev/null || fail 'Install git first'

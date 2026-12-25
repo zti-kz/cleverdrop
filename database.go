@@ -124,6 +124,9 @@ func swap(ctx context.Context, a *sql.DB, target, stage string, publish func() e
 	if e != nil {
 		return e
 	}
+	if e = verifyOptions(ctx, a, stage, fresh); e != nil {
+		return e
+	}
 	if len(fresh) == 0 {
 		return invalid
 	}

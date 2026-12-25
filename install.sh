@@ -124,8 +124,6 @@ install -m 644 deploy/ssh_check.py /opt/cleverdrop/ssh_check.py
 install -m 755 setup.sh /usr/local/bin/cleverdrop
 install -m 644 VERSION /opt/cleverdrop/VERSION
 bash deploy/enable-panel.sh "$host" "$admin"
-install -d -m 755 /opt/cleverdrop/preview
-install -m 644 deploy/Dockerfile deploy/render.py /opt/cleverdrop/preview/
 if [[ -f /etc/nginx/conf.d/phpmyadmin.inc ]]; then
   code=$(curl --resolve "$host:443:$ip" --max-time 10 -sS -o /dev/null -w '%{http_code}' "https://$host/$pma/") || code=000
   echo "phpMyAdmin HTTPS: $code"

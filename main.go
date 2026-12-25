@@ -252,9 +252,13 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		fail(500)
 		return
 	}
-	detected := ""
+	detected, conflict := "", ""
 	if mode == "identify" && post && !s.demo {
-		if db == "" {
+		if db != "" {
+			if actual := detectedDB(p, c); actual != "" && actual != db {
+				conflict = actual
+			}
+		} else {
 			if _, err := os.Stat(filepath.Join(p.dir(), "manual")); os.IsNotExist(err) {
 				detected = detectedDB(p, c)
 				if detected != "" {
@@ -290,16 +294,16 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.DB = db
-	if mode == "preview" && !s.demo {
-		preview(w, r, p)
+	if mode == "checkpoint" && (s.demo || !post) {
+		fail(403)
 		return
 	}
-	if mode != "metadata" && mode != "state" && mode != "export" && mode != "publish" && mode != "check" {
+	if mode != "checkpoint" && mode != "metadata" && mode != "state" && mode != "export" && mode != "publish" && mode != "check" {
 		fail(404)
 		return
 	}
 	if mode == "metadata" {
-		meta := map[string]string{"db": db, "detected": detected}
+		meta := map[string]string{"db": db, "detected": detected, "conflict": conflict}
 		if !s.demo {
 			row, err := webRecord(p)
 			if err != nil {
@@ -367,7 +371,18 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			fail(413)
 			return
 		}
-		next, e = unpack(b)
+		if q.Get("merge") == "yes" {
+			next, e = decode(b, false)
+			if e == nil {
+				for n, data := range old {
+					if _, exists := next[n]; !exists && n != dumpName {
+						next[n] = data
+					}
+				}
+			}
+		} else {
+			next, e = unpack(b)
+		}
 	}
 	if e != nil {
 		fail(400)

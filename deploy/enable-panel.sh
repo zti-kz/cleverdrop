@@ -7,6 +7,9 @@ p=/opt/cleverdrop-panel
 www=/usr/local/hestia/web/cleverdrop-admin
 if [[ -e $www/index.php ]]; then grep -Fq 'CleverDrop management.' "$www/index.php" || exit 1; fi
 install -d -m 755 "$p" "$www"
+platform=$(. /etc/os-release; printf '%s%s (%s)' "$ID" "$VERSION_ID" "$(dpkg --print-architecture)")
+printf '%s\n' "$platform" > "$p/platform"
+chmod 644 "$p/platform"
 printf '%s\n' "$host" > "$p/host"
 printf '%s\n' "$admin" > "$p/admin"
 install -m 755 deploy/panel-job.sh "$p/job"

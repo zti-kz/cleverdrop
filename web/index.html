@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg?v=9"><link rel="stylesheet" href="/style.css?v=27"></head>
+<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg?v=9"><link rel="stylesheet" href="/style.css?v=100"></head>
 <body><header><nav>
 <div class="brand"><img src="/logo.svg?v=9" width="34" height="34" alt="CleverDrop"><span aria-hidden="true">CleverDrop</span></div><span id="user"></span>
 <div class="tools"><button id="returnAdmin" hidden type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l5 4 4-7 4 7 5-4-2 10H5zM6 20h12"/><circle cx="3" cy="6" r="1"/><circle cx="12" cy="3" r="1"/><circle cx="21" cy="6" r="1"/></svg></button><button id="files" class="primary" hidden data-i="manager"></button><button id="updates" aria-haspopup="dialog" aria-controls="releases"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6m3-4v5l3 2"/></svg></button><select id="lang" aria-label="Language"><option>RU</option><option>KK</option><option>EN</option></select>
@@ -8,7 +8,9 @@
 </nav></header>
 <dialog id="releases" aria-labelledby="releaseTitle">
 <form method="dialog"><h2 id="releaseTitle" data-i="updates"></h2><a id="adminUpdate" class="primary" hidden target="_blank" rel="noopener noreferrer" data-i="adminUpdate"></a><button id="dismiss">×</button></form>
-<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v0.1.0-beta.29" target="_blank" rel="noopener">v0.1.0-beta.29</a> · <span data-i="installed"></span>
+<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.0.0" target="_blank" rel="noopener">v1.0.0</a> · <span data-i="installed"></span>
+<p data-i="stable"></p></article>
+<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v0.1.0-beta.29" target="_blank" rel="noopener">v0.1.0-beta.29</a>
 <p data-i="releaseStatusOnly"></p></article>
 <article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v0.1.0-beta.28" target="_blank" rel="noopener">v0.1.0-beta.28</a>
 <p data-i="releasePackages"></p></article>
@@ -73,21 +75,17 @@
 <div class="bar"><h2 id="prefTitle"></h2><button data-close data-i="closeDialog"></button></div>
 <div id="checks"></div>
 <p id="ipInfo"></p>
-<div class="bar"><button id="certBtn" data-i="cert"></button><label><input type="checkbox" id="redirect"> HTTP → HTTPS</label></div>
-<div class="bar"><select id="phpSelect" aria-label="PHP"></select><button id="phpBtn" data-i="changePHP"></button></div>
-<div class="bar"><button id="addDB" data-i="newDB"></button><button id="purge" data-i="clearCache"></button></div>
-<p data-i="bindHint"></p>
-<div class="bar"><button id="settingsFiles" data-i="manager"></button><button id="settingsDB">phpMyAdmin ↗</button><button id="retest" data-i="dnsCheck"></button></div>
+<button id="certBtn" data-i="cert"></button>
+<button id="retest" data-i="dnsCheck"></button>
+<details id="moreTools"><summary data-i="statusTools"></summary>
+<div class="shortcuts"><button id="settingsFiles" data-i="manager"></button><button id="panelDB" hidden></button><button id="errors" data-i="errors" hidden></button><button id="purge" data-i="clearCache"></button></div>
+<div id="dbTools"><button id="addDB" data-i="newDB"></button><p data-i="bindHint"></p></div>
+</details>
 </dialog>
 <dialog class="config" id="receipt">
 <div class="bar"><h2 id="receiptTitle"></h2><button data-close data-i="closeDialog"></button></div>
 <div id="results"></div><pre id="secrets"></pre><p id="saveKeys" data-i="saveKeys"></p>
 </dialog>
-<dialog id="snapshot" class="config">
-<div class="bar"><h2 data-i="preview"></h2><button data-close data-i="closeDialog"></button></div>
-<p data-i="previewNote"></p>
-<form id="renderForm" class="bar"><input id="route" value="/" aria-label="URL" maxlength="300" required><select id="device" aria-label="Viewport"><option value="no">1366 px</option><option value="yes">390 px</option></select><button data-i="render"></button></form>
-<div class="compare"><figure><figcaption data-i="beforeShot"></figcaption><img id="oldShot" alt="Before"></figure><figure><figcaption data-i="afterShot"></figcaption><img id="shot" alt="After"></figure></div></dialog>
 <dialog id="wizard" class="config">
 <div class="bar"><h2 data-i="wizardName"></h2><button data-close data-i="closeDialog"></button></div>
 <form id="briefForm">
@@ -125,13 +123,16 @@
 </div>
 
 <div hidden id="project">
+<p id="dbConflict" class="warning" hidden></p>
+<div id="walk" hidden><strong id="stepNo"></strong><p id="stepText"></p><button id="continueGuide" data-i="nextStep"></button> <button id="skipGuide" data-i="closeDialog"></button></div>
 <div id="overview">
 <span id="facts"></span>
 <div class="shortcuts">
 <a class="primary" id="visit" target="_blank" rel="noopener noreferrer" data-i="visit" hidden></a>
-<button class="primary" id="panelDB" hidden></button>
+<button id="guide" data-i="guide"></button>
+<button id="savePoint" hidden data-i="savePoint"></button>
 <button id="settings" data-i="settings" hidden></button>
-<button id="errors" data-i="errors" hidden></button>
+
 <button id="rollback" data-i="restore" hidden></button>
 </div></div>
 <section id="health" hidden>
@@ -148,7 +149,7 @@
 <section id="ai">
 <h2><b>2</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3Q11 12 20 13Q11 14 10 23Q9 14 1 13Q9 12 10 3ZM19 1V7M16 4H22"/></svg><span data-i="ai"></span></h2>
 <p data-i="instructions"></p>
-<select id="task" aria-label="AI"><option value="" data-i="customTask"></option><option value="taskNew" data-i="taskNew"></option><option value="taskDesign" data-i="taskDesign"></option><option value="taskFeature" data-i="taskFeature"></option><option value="taskMobile" data-i="taskMobile"></option><option value="taskFix" data-i="taskFix"></option><option value="taskSpeed" data-i="taskSpeed"></option><option value="taskSEO" data-i="taskSEO"></option><option value="taskSafety" data-i="taskSafety"></option></select>
+<select id="task" aria-label="AI"><option value="" data-i="customTask"></option><option value="taskNew" data-i="taskNew"></option><option value="taskDesign" data-i="taskDesign"></option><option value="taskFeature" data-i="taskFeature"></option><option value="taskMobile" data-i="taskMobile"></option><option value="taskFix" data-i="taskFix"></option><option value="taskSpeed" data-i="taskSpeed"></option><option value="taskSEO" data-i="taskSEO"></option><option value="taskForm" data-i="taskForm"></option><option value="taskLang" data-i="taskLang"></option><option value="taskSafety" data-i="taskSafety"></option></select>
 <button id="copyPrompt" data-i="copyPrompt"></button>
 <textarea id="manualPrompt" readonly hidden aria-label="AI prompt"></textarea>
 </section>
@@ -159,8 +160,11 @@
 </section></div>
 <p id="warn" data-i="warn"></p>
 <section id="review" hidden>
-<h2 data-i="review"></h2><p id="filename"></p><div id="checklist"></div><pre></pre>
-<div class="publishActions"><button id="showPreview" data-i="preview" hidden></button>
+<h2 data-i="review"></h2><p id="filename"></p><p class="warning" data-i="live"></p>
+<select id="strategy" aria-label="ZIP"><option value="yes" data-i="mergeFiles"></option><option value="no" data-i="replaceFiles"></option></select>
+<details id="summaryBox" hidden><summary data-i="aiNotes"></summary><div id="summaryBody"></div></details>
+<div id="checklist"></div><pre></pre>
+<div class="publishActions">
 <button id="publish" class="primary" data-i="filesOnly"></button>
 <button id="publishDB" data-i="databaseOnly" hidden></button>
 <button id="publishBoth" data-i="both" hidden></button>
@@ -176,4 +180,4 @@
 <progress aria-labelledby="message" id="meter" max="100" hidden></progress>
 </aside>
 <footer><a href="https://hoster.zti.kz/cleverdrop.html" target="_blank" rel="noopener noreferrer">Institute of Intellectual Technologies</a></footer>
-<script src="/app.js?v=29"></script></body></html>
+<script src="/app.js?v=100"></script></body></html>

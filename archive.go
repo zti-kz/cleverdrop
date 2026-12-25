@@ -22,7 +22,7 @@ type site map[string][]byte
 
 const dumpName = "database.sql"
 const note = "PROJECT.md"
-const instructions = "# CleverDrop for HestiaCP\nReview the project structure and decide which changes are needed for the requested task. You may edit the website files in public_html/ and the database in database.sql when present. Keep the website working and preserve connection settings. Keep the complete dump, encoding, valid serialized string byte lengths and unrelated data intact. Preserve configuration and return the full ZIP with this layout. The SQL file is a full replacement, not a migration. Never include new credentials.\n"
+const instructions = "# CleverDrop for HestiaCP\nReview the project structure and decide which changes are needed for the requested task. You may edit the website files in public_html/ and the database in database.sql when present. Keep the website working and preserve connection settings. Keep the complete dump, encoding, valid serialized string byte lengths and unrelated data intact. Preserve configuration and return the full ZIP with this layout. The SQL file is a full replacement, not a migration. Never include new credentials. Preserve the CleverDrop-Site line. Add CHANGES.md at ZIP root with a short plain-language list of changes, no credentials or private data.\n"
 
 var invalid = errors.New("invalid project")
 
@@ -79,7 +79,7 @@ func decode(data []byte, requireIndex bool) (site, error) {
 		if !f.Mode().IsRegular() || f.UncompressedSize64 > uint64(left) {
 			return nil, invalid
 		}
-		if n == note {
+		if n == note || n == changeNote {
 			continue
 		}
 		if !wrapped && n != dumpName {
