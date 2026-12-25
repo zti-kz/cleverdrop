@@ -58,7 +58,8 @@
 <a href="https://github.com/zti-kz/cleverdrop/releases" target="_blank" rel="noopener" data-i="allReleases"></a>
 </dialog>
 <dialog id="logs"><form method="dialog"><h2 data-i="errors"></h2><button id="closeLogs">×</button></form>
-<p id="logDomain"></p><pre id="logText"></pre></dialog>
+<p id="logDomain"></p><button id="summaryLog" data-i="copyError"></button>
+<textarea id="logPrompt" hidden readonly aria-label="AI"></textarea><pre id="logText"></pre></dialog>
 <dialog id="builder" class="config">
 <form id="createForm">
 <div class="bar"><h2 data-i="create"></h2><button type="button" data-close data-i="cancel"></button></div>
@@ -68,7 +69,7 @@
 <label id="emailBox" hidden>WordPress · Email<input id="wpEmail" type="email" maxlength="254"></label>
 <label><input id="makeDB" type="checkbox" checked> <span data-i="newDB"></span></label>
 <label><input id="makeSSL" type="checkbox" checked> Let's Encrypt · SSL</label>
-<label><input id="makeForce" type="checkbox" checked> HTTP → HTTPS</label>
+
 <button class="primary" data-i="create"></button>
 </form></dialog>
 <dialog class="config" id="preferences">

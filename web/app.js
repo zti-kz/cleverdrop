@@ -71,7 +71,7 @@ siteKind:["Начальное содержимое", "Бастапқы мазм�
 blankSite:["Пустая страница для загрузки ZIP", "ZIP жүктеуге арналған бос бет", "Blank page for ZIP upload"],
 newDB:["Создать и привязать базу", "Дерекқор құру және байланыстыру", "Create and link database"],
 settings:["Состояние сайта","Сайт күйі","Site health"],
-cert:["Выпустить SSL", "SSL алу", "Issue SSL"],
+cert:["Подключить HTTPS", "HTTPS қосу", "Enable HTTPS"],
 renewSSL:["Перевыпустить SSL", "SSL жаңарту", "Reissue SSL"],
 changePHP:["Сменить PHP", "PHP ауыстыру", "Change PHP"],
 clearCache:["Очистить кеш Nginx", "Nginx кешін тазарту", "Purge Nginx cache"],
@@ -410,7 +410,15 @@ async function sites(preferred,target=$('#owner').value){
  await load()
 }
 $('#closeLogs').ariaLabel=t('closeDialog')
-$('#logs').onclose=()=>$('#logText').textContent=''
+$('#logs').onclose=()=>{$('#logText').textContent='';$('#logPrompt').value='';$('#logPrompt').hidden=true}
+$('#summaryLog').onclick=async()=>{
+ const kinds=['PHP Fatal error','PHP Parse error','PHP Warning','PHP Notice','Uncaught','Permission denied','AH01071']
+ const found=kinds.filter(kind=>$('#logText').textContent.includes(kind))
+ const text=[t('fixPrompt'),current.overview.stack,metadata.backend,found.length?found.join(', '):t('unknown')].filter(Boolean).join('\n')
+ const field=$('#logPrompt')
+ field.value=text;field.hidden=false;field.select()
+ try{await navigator.clipboard.writeText(text);$('#logs').close();message(t('errorCopied'))}catch{field.select()}
+}
 $('#errors').onclick=()=>run(async()=>{
  $('#preferences').close()
  const result=await api('logs')
@@ -446,7 +454,10 @@ async function load(){
   }
  }
  $('#db').value=meta.db
- $('#dbBox').hidden=!!meta.db&&!meta.conflict||$('#db').options.length<2
+ const chooser=$('#dbBox')
+ const advanced=!!meta.db&&!meta.conflict
+ $(advanced?'#moreTools':'#selectors').append(chooser)
+ chooser.hidden=$('#db').options.length<2
  $('#dbConflict').hidden=!meta.conflict
  $('#dbConflict').textContent=t('conflictDB')+' · '+meta.conflict
  $('#info').textContent=t('files')+(meta.db?' + '+meta.db:'')
@@ -636,17 +647,18 @@ $('#newSite').onclick=()=>run(async()=>{
  $('#createForm').reset()
  $('#domainInput').setCustomValidity('')
  $('#newOwner').textContent=t('domainName')+' · '+$('#user').textContent
- $('#kind').onchange();$('#makeSSL').onchange()
+ $('#kind').onchange()
  $('#builder').showModal()
 })
 $('#kind').onchange=()=>{
  const kind=$('#kind').value
  $('#makeDB').disabled=['php','wp'].includes(kind)
- $('#makeDB').checked=kind!=='html'
+ $('#makeDB').checked=['php','wp'].includes(kind)
+ $('#makeDB').closest('label').hidden=kind!=='blank'
  $('#emailBox').hidden=kind!=='wp'
  $('#wpEmail').required=kind==='wp'
 }
-$('#makeSSL').onchange=()=>{$('#makeForce').disabled=!$('#makeSSL').checked}
+
 $('#domainInput').oninput=()=>$('#domainInput').setCustomValidity('')
 $('#createForm').onsubmit=e=>{
  e.preventDefault()
@@ -656,7 +668,7 @@ $('#createForm').onsubmit=e=>{
  }
  if(!confirm(t('create')+' · '+$('#user').textContent+' · '+name+'?'))return
  $('#builder').close()
- changeSite('create',{kind:$('#kind').value,lang:document.documentElement.lang,email:$('#wpEmail').value,database:$('#makeDB').checked,ssl:$('#makeSSL').checked,force:$('#makeForce').checked},name)
+ changeSite('create',{kind:$('#kind').value,lang:document.documentElement.lang,email:$('#wpEmail').value,database:$('#makeDB').checked,ssl:$('#makeSSL').checked,force:$('#makeSSL').checked},name)
 }
 function preferences(){
  return run(async()=>{
@@ -705,6 +717,8 @@ $('#site').onchange=()=>run(async()=>{
  await load()
 })
 $('#db').onchange=()=>run(async()=>{
+ if($('#preferences').open)$('#preferences').close()
+ if(metadata.db&&!confirm(t('db')+' · '+metadata.db+' → '+($('#db').value||t('none'))+'?')){$('#db').value=metadata.db;return}
  reset();current=null
  await api('bind',{db:$('#db').value},'');await load()
 })
