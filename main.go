@@ -163,15 +163,6 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := user
-	if mode == "course" {
-		s.mu.Unlock()
-		locked = false
-		lane := &s.lanes[sha256.Sum256([]byte(actor))[0]%8]
-		lane.Lock()
-		defer lane.Unlock()
-		course(w, r, actor, s.demo)
-		return
-	}
 	if q.Get("owner") != "" {
 		user = q.Get("owner")
 	}
@@ -197,7 +188,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	var users []string
 	var contact string
-	if actor != user || mode == "sites" || mode == "files" || mode == "database" {
+	if actor != user || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
 		if s.demo && user != actor {
 			fail(403)
 			return
@@ -213,6 +204,10 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	lane.Lock()
 	defer lane.Unlock()
+	if mode == "course" {
+		course(w, r, user, contact, s.demo)
+		return
+	}
 	c, e := inventory(user, s.demo)
 	if e != nil {
 		fail(403)

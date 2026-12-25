@@ -25,27 +25,19 @@ type courseReply struct {
 	Review []bool
 }
 
-// Called under the authenticated account's lane, never the selected site owner's.
-func course(w http.ResponseWriter, r *http.Request, actor string, demo bool) {
+// The caller authorizes the selected account and locks its lane.
+func course(w http.ResponseWriter, r *http.Request, owner, contact string, demo bool) {
 	fail := func(code int) { http.Error(w, http.StatusText(code), code) }
-	if !account.MatchString(actor) {
+	if !account.MatchString(owner) {
 		fail(403)
 		return
 	}
-	out := courseReply{Demo: demo}
-	if !demo {
-		users, err := cli("user", actor)
-		if err != nil || users[actor].Suspended != "no" {
-			fail(403)
-			return
-		}
-		out.Name = strings.TrimSpace(users[actor].Name)
-	}
+	out := courseReply{Demo: demo, Name: contact}
 	dir := filepath.Join(stateDir, ".courses", "web-v1")
 	if demo {
 		dir = filepath.Join(dir, ".demo")
 	}
-	file := filepath.Join(dir, actor+".json")
+	file := filepath.Join(dir, owner+".json")
 	data, err := os.ReadFile(file)
 	if err == nil {
 		if json.Unmarshal(data, &out.courseState) != nil {

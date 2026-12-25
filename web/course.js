@@ -11,9 +11,9 @@
  const close = L('Закрыть','Жабу','Close')
  const retry = L('Повторить','Қайталау','Retry')
  const button = document.querySelector('#study')
- button.textContent = L('Курсы','Курстар','Courses')
+ button.textContent = L('Курс','Курс','Course')
  button.hidden = false
- const mark=new Image();mark.src='/logo.svg'
+ let owner
  const box = document.createElement('dialog')
  box.id='academy'
  box.setAttribute('aria-label',title)
@@ -37,7 +37,7 @@
    busy=true
    box.setAttribute("aria-busy","true")
    try {
-     state=await api('course',{owner:'',site:''},data?JSON.stringify({...data,Attempt:state.Attempt}):undefined)
+     state=await api('course',{owner,site:''},data?JSON.stringify({...data,Attempt:state.Attempt}):undefined)
      if(box.open)render()
    }catch(e){
      box.replaceChildren()
@@ -47,6 +47,7 @@
    }finally{busy=false;box.removeAttribute("aria-busy")}
  }
  function start(){
+   owner=document.querySelector('#owner').value
    if(!box.open)box.showModal()
    box.replaceChildren()
    add(box,'p',L('Загрузка…','Жүктелуде…','Loading…'))
@@ -60,6 +61,7 @@
    const head=add(top,'div')
    add(head,'small','CleverDrop   /   '+hours)
    add(head,'h2',title)
+   add(top,'strong',state.Name||owner,'ac-owner')
    action(top,'×',()=>box.close()).ariaLabel=close
    const grid=add(box,'div',null,'ac-grid')
    const rail=add(grid,'div',null,'ac-rail')
@@ -82,11 +84,11 @@
  const work=L('Ваша практика','Өзіндік жұмыс','Your practice')
  const result=L('Что должно получиться','Күтілетін нәтиже','What to check')
  const restart=L('Пройти курс заново','Курсты қайта өту','Restart course')
- const portfolio=L('Портреты в Алматы','Алматыдағы портреттер','Portraits in Almaty')
+ const portfolio=L('Первый рисунок','Алғашқы сурет','First drawing')
  const contact=L('Написать мне','Маған жазыңыз','Contact me')
  const code=['<!doctype html>','<meta charset="utf-8">','<style>a { color: teal }</style>','<h1>Aliya</h1>','<a href="mailto:hello@example.com">'+contact+'</a>'].join('\n')
  const samples=[
-  'Aliya  /  '+portfolio+'\n\n01   Almaty\n02   Astana\n03   Aktau\n\n'+contact+' → hello@example.com',
+  '',
   'https://art.example.com/\n         ↓\nUbuntu Server   →   Nginx\n         ↓\npublic_html/index.html   →   200 OK',
   'Aliya   ·   CleverDrop\n\n✓  art.example.com   /   public_html\n    shop.example.com',
   code,'',
@@ -96,10 +98,56 @@
   'a {\n  color: #153461;\n  background: #ffffff;\n  padding: 12px 20px;\n}',
   '✓  /index.html          200\n✓  /style.css           200\n×  /images/1.jpg        404\n\n1.JPG → 1.jpg'
  ]
+ function addressLab(parent,onCheck){
+   const card=add(parent,'div',null,'ac-sample')
+   add(card,'strong',L('Тренажёр адреса','Мекенжай жаттығуы','Address practice'))
+   const view=add(card,'div',null,'ac-preview')
+   const address=add(view,'div',null,'ac-address')
+   address.append('https://')
+   const prefix=add(address,'b')
+   address.append('.example.com')
+   const path=add(address,'em')
+   const heading=add(view,'b')
+   const section=add(view,'p')
+   function input(caption,value){
+     const field=add(add(card,'label',caption,'ac-edit'),'input')
+     field.value=value
+     field.autocomplete='off'
+     field.maxLength=42
+     return field
+   }
+   const target=L('Мои рисунки','Менің суреттерім','My drawings')
+   const name=input(L('Название страницы','Бет атауы','Page title'),'Aliya')
+   const sub=input(L('Поддомен','Ішкі домен','Subdomain'),'art')
+   const home=L('Главная','Басты бет','Home'),work=L('Работы','Жұмыстар','Work')
+   const menu=add(card,'div',null,'ac-tabs')
+   const a=action(menu,home,()=>update(false))
+   const b=action(menu,work,()=>update(true))
+   const status=add(card,'p')
+   status.role='status'
+   let works=false
+   function update(value){
+     works=value
+     const slug=sub.value.trim().toLowerCase()
+     prefix.textContent=slug||'…'
+     path.textContent=works?'/work/':'/'
+     heading.textContent=name.value.trim()||'…'
+     section.textContent=works?work+'   /   01   02   03':home
+     a.setAttribute('aria-pressed',String(!works))
+     b.setAttribute('aria-pressed',String(works))
+     const correct=[heading.textContent.toLowerCase()===target.toLowerCase(),slug==='draw',works]
+     onCheck(correct)
+     const n=correct.filter(Boolean).length
+     status.textContent=n===3?L('✓ Получилось! Теперь завершите урок.','✓ Дұрыс! Сабақты аяқтаңыз.','✓ Correct! Finish the lesson.'):
+       n+'/3 · '+(!correct[0]?L('Введите «Мои рисунки»','«Менің суреттерім» деп жазыңыз','Enter “My drawings”'):!correct[1]?L('Замените art на draw','art орнына draw жазыңыз','Change art to draw'):work+' →')
+   }
+   name.oninput=sub.oninput=()=>update(works)
+   update(false)
+ }
  function sample(parent,i){
    const card=add(parent,'div',null,'ac-sample')
    add(card,'strong',example+'   /   '+['Portfolio','Server','CleverDrop','index.html','AI','DNS','HTTPS','ZIP','CSS','HTTP'][i])
-   const text=i===4?topics[i][12].replace(/^[^«“]*[«“]|[»”]\.?$/g,''):samples[i]
+   const text=i===4?topics[i][12]:samples[i]
    add(card,'pre',text)
    if(i===3||i===4||i===8){
      const copy=action(card,L('Скопировать','Көшіру','Copy'),async()=>{
@@ -107,7 +155,7 @@
        catch{getSelection().selectAllChildren(card.querySelector('pre'))}
      })
    }
-   if(i===0||i===3){
+   if(i===3){
      const label=add(parent,'label',L('Попробуйте изменить имя','Атты өзгертіп көріңіз','Try changing the name'),'ac-edit')
      const input=add(label,'input')
      input.maxLength=48;input.value='Aliya'
@@ -117,9 +165,6 @@
      add(view,'span',contact+' ↗')
      input.oninput=()=>h.textContent=input.value
    }
-   const theory=add(parent,'details')
-   add(theory,'summary',L('Как это работает','Бұл қалай жұмыс істейді','How this works'))
-   add(theory,'p',topics[i][11])
  }
  function lesson(i){
    layout(i)
@@ -127,20 +172,26 @@
    add(content,'small',L('Урок','Сабақ','Lesson')+' '+(i+1)+' / 10     ·     45 '+L('мин','мин','min'))
    add(content,'h1',row[0])
    add(content,'p',row[1],'ac-intro')
+   const terms=add(content,'div',null,'ac-terms')
+   add(terms,'strong',L('Простыми словами','Қарапайым тілмен','In plain language'))
+   add(terms,'p',row[11])
    const cols=add(content,'div',null,'ac-cols')
    const tasks=add(cols,'div')
    add(tasks,'h3',work)
+   if(i===0)add(tasks,'small',L('Выполните шаги в тренажёре. Галочки появятся автоматически.','Жаттығуды орындаңыз. Белгілер автоматты түрде қойылады.','Use the practice form. Steps are checked automatically.'))
    const checks=row.slice(2,5).map((task,n)=>{
      const label=add(tasks,'label',null,'ac-check')
      const check=add(label,'input')
-     check.type='checkbox';check.checked=done;check.disabled=done
+     check.type='checkbox';check.checked=done;check.disabled=done||i===0
      label.append((n+1)+'. '+task)
      return check
    })
    const expected=add(tasks,'div',null,'ac-result')
    add(expected,'strong',result)
    add(expected,'p',row[5])
-   sample(add(cols,'div'),i)
+   const exampleBox=add(cols,'div')
+   if(i!==0)sample(exampleBox,i)
+   if(i===0)exampleBox.className='ac-lab'
    const bar=add(content,'div',null,'ac-actions')
    if(i)action(bar,back,()=>lesson(i-1))
    const note=add(bar,'small')
@@ -148,9 +199,13 @@
    const finish=action(bar,done?next:i===9?exam:L('Завершить урок','Сабақты аяқтау','Complete lesson')+' →',()=>done?go():request({Lesson:i+1},go),'ac-primary')
    function count(){
      const n=checks.filter(c=>c.checked).length
-     note.textContent=L('Отметьте выполненные шаги','Орындалған қадамдарды белгілеңіз','Check off each step')+' · '+n+'/3'
+     note.textContent=i===0?L('Тренажёр','Жаттығу','Practice')+' · '+n+'/3':L('Отметьте выполненные шаги','Орындалған қадамдарды белгілеңіз','Check off each step')+' · '+n+'/3'
      finish.disabled=n!==3
    }
+   if(i===0)addressLab(exampleBox,correct=>{
+     if(!done)checks.forEach((c,n)=>c.checked=correct[n])
+     count()
+   })
    checks.forEach(c=>c.onchange=count)
    count()
  }
@@ -222,7 +277,19 @@
    function sheet(n){
      const page=add(report,'section')
      const top=add(page,'div',null,'ac-mast')
-     add(top,'img').src='/logo.svg'
+     // Inline paths are ready even when printing before images finish loading.
+     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+     svg.setAttribute('viewBox','160 160 704 704')
+     const cloud="M830 458 Q815 441 796 428 A119 119 0 0 0 632 329 L608 339 L600 316 A123.5 123.5 0 0 0 360 363 L361 389 L328 383 C276 374 227.5 414 227.5 467.5 C227.5 515 266 553 313 553 H393 Q427 559 452 588 H313 C246.5 588 192.5 534 192.5 467.5 S246.5 346.5 313 346.5 Q319 346.5 325 347 A158.5 158.5 0 0 1 627.5 292.5 A154 154 0 0 1 830 458 Z"
+     const spark="M512 386 C545 470 554 479 638 512 C554 545 545 554 512 638 C479 554 470 545 386 512 C470 479 479 470 512 386 Z"
+     for(const [d,color,angle] of [[cloud,'#00A8E8',0],[cloud,'#1D63B8',180],[spark,'#12365c',0]]){
+       const path=document.createElementNS(svg.namespaceURI,'path')
+       path.setAttribute('d',d)
+       path.setAttribute('fill',color)
+       path.setAttribute('transform','rotate('+angle+' 512 512)')
+       svg.append(path)
+     }
+     top.append(svg)
      add(top,'b','CleverDrop')
      add(top,'small','0'+n+'   /   02')
      const foot=add(page,'div',null,'ac-foot')

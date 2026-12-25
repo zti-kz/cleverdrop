@@ -58,3 +58,39 @@ func TestCourse(t *testing.T) {
 		t.Fatal(v)
 	}
 }
+
+func TestCourseAccounts(t *testing.T) {
+	prev := stateDir
+	stateDir = t.TempDir()
+	defer func() { stateDir = prev }()
+	call := func(owner, name, body string) courseReply {
+		method := "GET"
+		if body != "" {
+			method = "POST"
+		}
+		r := httptest.NewRequest(method, "/api/course", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		course(w, r, owner, name, false)
+		var result courseReply
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil {
+			t.Fatal(w.Body.String())
+		}
+		return result
+	}
+	for i := 1; i <= 10; i++ {
+		call("ayar", "User Name", fmt.Sprintf(`{"Lesson":%d}`, i))
+	}
+	call("ayar", "User Name", `{"Answers":"1201202101"}`)
+	if v := call("admin", "Admin Name", ""); v.Best != 0 || v.Completed != 0 || v.Name != "Admin Name" {
+		t.Fatal(v)
+	}
+	if v := call("ayar", "User Name", ""); v.Best != 10 || v.Name != "User Name" {
+		t.Fatal(v)
+	}
+	s := &server{demo: true}
+	w := httptest.NewRecorder()
+	s.api(w, httptest.NewRequest("GET", "/api/course?owner=ayar", nil))
+	if w.Code != 403 {
+		t.Fatal(w.Code)
+	}
+}
