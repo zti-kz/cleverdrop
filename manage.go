@@ -213,6 +213,13 @@ func manage(w http.ResponseWriter, req *http.Request, c catalog, p project) {
 	ctx, cancel := context.WithTimeout(req.Context(), 260*time.Second)
 	defer cancel()
 	r := receipt{Domain: p.Domain}
+	if m.Action == "address" || m.Action == "create" {
+		users, err := cli("user", p.User)
+		if err != nil || users[p.User].Role != "user" || users[p.User].Suspended != "no" {
+			reject()
+			return
+		}
+	}
 	if m.Action == "address" {
 		r.IP = assignedIP(p.User)
 		answer(w, r)

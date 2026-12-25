@@ -1,5 +1,20 @@
 const $=s=>document.querySelector(s)
 const strings={
+flowRelease:["Создание сайта по шагам для пользователей. Восстановление доступно в истории изменений.", "Пайдаланушы сайтты кезеңмен жасайды. Қалпына келтіру тарихта қолжетімді.", "Guided site creation for users. Restore versions from history."],
+briefStart:["Опишите сайт. Мы составим техническое задание для ИИ. Домен пока не нужен.", "Сайтты сипаттаңыз. ЖИ үшін техникалық тапсырма дайындаймыз. Домен әзірше қажет емес.", "Describe the site to generate an AI brief. No domain needed yet."],
+briefReady:["Скопируйте ТЗ в чат с ИИ и попросите готовый ZIP. Когда архив будет у вас, переходите к домену.", "Тапсырманы ЖИ чатына көшіріп, ZIP сұраңыз. Архив дайын болғанда доменге өтіңіз.", "Send the brief to your AI chat and request a ZIP. Continue when the archive is ready."],
+readySite:["Сайт уже готов или ТЗ не нужно", "Сайт дайын немесе тапсырма қажет емес", "Site ready or no brief needed"],
+toDomain:["Сайт готов · Настроить домен", "Сайт дайын · Доменді баптау", "Site ready · Set up domain"],
+domainStep:["Домен и DNS", "Домен және DNS", "Domain and DNS"],
+domainHelp:["Введите домен без https://. В DNS у регистратора или хостинга настройте A-запись. CleverDrop не меняет внешние DNS-записи.", "Доменді https:// префиксінсіз енгізіңіз. Тіркеушіде немесе хостингте A жазбасын баптаңыз. CleverDrop сыртқы DNS жазбаларын өзгертпейді.", "Enter the domain without https://. Set its A record at your DNS provider. CleverDrop does not change external DNS records."],
+setupStep:["Настройки и создание сайта", "Баптаулар және сайт құру", "Settings and site creation"],
+backStep:["Назад", "Артқа", "Back"],
+copySpec:["Скопировать ТЗ", "Тапсырманы көшіру", "Copy brief"],
+zipStart:["Для готового ZIP", "Дайын ZIP үшін", "For an existing ZIP"],
+setupHelp:["ZIP загрузите после создания сайта. Если DNS ещё не обновился, HTTPS можно подключить позже в разделе «Состояние сайта».", "ZIP файлын сайт құрылған соң жүктеңіз. DNS әлі жаңармаса, HTTPS кейін «Сайт күйі» бөлімінде қосылады.", "Upload your ZIP after creating the site. If DNS is pending, enable HTTPS later in Site health."],
+uploadNext:["Загрузить ZIP на новый сайт", "Жаңа сайтқа ZIP жүктеу", "Upload ZIP to the new site"],
+ownerLabel:["Пользователь", "Пайдаланушы", "User"],
+
 releaseDialogs:['Подсветка шагов, встроенные окна и редактируемое имя версии по домену, дате и времени.','Қадамдарды бөлектеу, кірістірілген терезелер және домен, күн мен уақыттан құралатын нұсқа атауы.','Highlighted steps, in-app dialogs and editable names based on the domain, date and time.'],
 versionName:['Название версии','Нұсқа атауы','Version name'],
 changeDbChoice:['Изменить выбор базы','Дерекқор таңдауын өзгерту','Change database selection'],
@@ -41,7 +56,7 @@ adminUpdate:['Обновить CleverDrop','CleverDrop жаңарту','Update C
 releaseMenu:['Кнопки обновления в CleverDrop и HestiaCP. Исправлена сборка через systemd.','HestiaCP мәзіріне CleverDrop қосылды. Systemd арқылы құрастыру түзетілді.','CleverDrop in the HestiaCP toolbar and a fix for systemd update builds.'],
 releaseEntry:['Исправлен переход в управление CleverDrop из закладки и по внешней ссылке.','Бетбелгі мен сыртқы сілтеме арқылы CleverDrop басқаруына кіру түзетілді.','Fixed access to CleverDrop management from bookmarks and external links.'],
 releaseSuite:["IP в настройках DNS, автоопределение базы, сравнение файлов и SQL, автоматический откат, мастер ТЗ, снимки до и после, установка и обновление через HestiaCP.", "DNS үшін IP, дерекқорды анықтау, файлдар мен SQL салыстыру, автоматты қалпына келтіру, ЖИ тапсырмасы, екі сурет және HestiaCP арқылы орнату мен жаңарту.", "DNS address, database detection, file and SQL comparisons, automatic rollback, AI brief wizard, before and after snapshots, installation and updates in HestiaCP."],
-wizardName:["Создать сайт с ИИ", "ЖИ арқылы сайт құру", "Create a site with AI"],
+wizardName:["Конструктор ТЗ сайта для ИИ","ЖИ үшін сайттың техникалық тапсырмасын құрастыру","AI website brief builder"],
 projName:["Как называется проект?", "Жобаның атауы қандай?", "Project name"],
 projectType:["Какой сайт нужен?", "Қандай сайт қажет?", "Website type"],
 typeList:["Лендинг,Корпоративный сайт,Интернет-магазин,Каталог,Образовательный портал,Блог", "Лендинг,Корпоративтік сайт,Интернет-дүкен,Каталог,Білім порталы,Блог", "Landing page,Company site,Online store,Catalogue,Learning portal,Blog"],
@@ -445,7 +460,13 @@ async function sites(preferred,target=$('#owner').value){
    try{sessionStorage.setItem(accountKey,JSON.stringify({actor:signedInAs,owner:c.User,site:preferred}))}catch{}
  }
  fill('#site',c.Sites)
- $('#newSite').hidden=$('#settings').hidden=c.Demo
+ $('#settings').hidden=c.Demo
+ $('#newSite').hidden=!!c.Demo||accountNames.length>0
+ if($('#wizard').dataset.owner!==c.User){
+   $('#wizard').dataset.owner=c.User
+   $('#briefForm').reset()
+   $('#briefText').value=''
+ }
  if(c.Sites.includes(preferred))$('#site').value=preferred
  fill('#db',c.Databases)
  $('#db').add(new Option(t('none'),''),0)
@@ -472,16 +493,12 @@ $('#errors').onclick=()=>run(async()=>{
  $('#logText').textContent=result.lines||t('emptyLog')
  $('#logs').showModal()
 })
-$('#rollback').onclick=()=>{
- $('#changes').open=true
- $('#changes').scrollIntoView({block:'nearest'})
-}
 let metadata={}
 async function load(){
  $('#health').hidden=true
  metadata={}
  $('#facts').textContent=''
- for(const id of ['visit','panelDB','errors','rollback'])$('#'+id).hidden=true
+ for(const id of ['visit','panelDB','errors'])$('#'+id).hidden=true
  reset();current=null
  $('#changes').open=false
  $('#changes').hidden=true
@@ -515,7 +532,7 @@ async function load(){
  const details=current.overview
  if(meta.detected)message(t('autoDB')+' · '+meta.db)
  $('#facts').textContent=[details.stack,meta.backend,meta.ssl==='yes'?'SSL ✓':meta.ssl==='no'?'HTTP':'',current.db?'MariaDB':'',t('fileCount')+' '+details.files].filter(Boolean).join('  ·  ')
- $('#rollback').hidden=$('#changes').hidden=!current.history.length
+ $('#changes').hidden=!current.history.length
  if(!$('#walk').hidden&&guideStep===4)highlightGuide(false)
  for(const v of current.history){
    const b=document.createElement('button'),row=document.createElement('div')
@@ -543,7 +560,7 @@ function highlightGuide(scroll=true){
  const card=$(['#downloadCard','#ai','#drop','#overview'][guideStep-1])
  const target=narrowGuide.matches?card:$('#overview')
  if(walk.nextElementSibling!==target)target.before(walk)
- const items=guideStep===4?[$('#visit'),$('#rollback'),$('#changes')].filter(el=>!el.hidden):[card]
+ const items=guideStep===4?[$('#visit'),$('#changes')].filter(el=>!el.hidden):[card]
  for(const el of items.length?items:[card]){
    el.classList.add('guideActive')
    el.setAttribute('aria-current','step')
@@ -622,7 +639,11 @@ function showHealth(h){
  $('#health').hidden=false
  $('#health').scrollIntoView({block:'nearest'})
 }
-$('#recover').onclick=()=>$('#rollback').click()
+
+$('#recover').onclick=()=>{
+ $('#changes').open=true
+ $('#changes').scrollIntoView({block:'nearest'})
+}
 $('#hideHealth').onclick=()=>$('#health').hidden=true
 $('#copyError').onclick=async()=>{
  try{await navigator.clipboard.writeText(diagnostic);message(t('errorCopied'))}
@@ -674,8 +695,10 @@ function receipt(r){
  if(r.AdminPassword)creds.push('WordPress · /wp-admin/\nwpadmin\n'+r.AdminPassword)
  $('#secrets').textContent=creds.join('\n\n')
  $('#secrets').hidden=$('#saveKeys').hidden=!creds.length
+ $('#uploadNew').hidden=!r.Completed?.includes('starter')||!current||$('#site').value!==r.Domain||$('#kind').value!=='blank'
  $('#receipt').showModal()
 }
+$('#uploadNew').onclick=()=>{$('#receipt').close();$('#choose').click()}
 $('#receipt').onclose=()=>{$('#secrets').textContent=''}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 function changeSite(action,options={},site=$('#site').value){
@@ -688,15 +711,13 @@ function changeSite(action,options={},site=$('#site').value){
  })
 }
 function platformInfo(){
- return [$('#site').value,'HestiaCP',metadata.backend,current?.overview?.stack,metadata.ssl==='yes'?'HTTPS':'',current?.db?'MariaDB':''].filter(Boolean).join(' · ')
+ return 'HestiaCP · Nginx + Apache · '+($('#needDB').value==='yes'?'PHP-FPM · MariaDB':'HTML · CSS · JavaScript')
 }
-function dbHint(){
- $('#platform').textContent=platformInfo()+($('#needDB').value==='yes'&&!current?.db?' — '+t('unbound'):'')
-}
+function dbHint(){$('#platform').textContent=platformInfo()}
 $('#needDB').onchange=dbHint
-$('#openWizard').onclick=()=>{
+$('#newSite').onclick=()=>{
+ if($('#newSite').hidden)return
  $('#types').replaceChildren(...t('typeList').split(',').map(s=>new Option(s,s)))
- $('#needDB').value=current?.db?'yes':'no'
  dbHint()
  $('#editBrief').click()
  $('#wizard').showModal()
@@ -706,22 +727,40 @@ $('#briefForm').onsubmit=e=>{
  e.preventDefault()
  const fields=[['projName','projectName'],['projectType','projectType'],['sections','sections'],['designBrief','designBrief']]
  $('#briefText').value=[t('briefIntro'),fields.map(([k,id])=>t(k)+' — '+$('#'+id).value.trim()).join('\n'),platformInfo(),t($('#needDB').value==='yes'?'briefDB':'briefStatic'),t('briefTech'),t('briefEnd')].join('\n\n')
+ $('#copiedSpec').hidden=true
  $('#briefForm').hidden=true;$('#briefResult').hidden=false;$('#briefText').focus()
 }
 $('#copyBrief').onclick=async()=>{
  const text=$('#briefText')
- try{await navigator.clipboard.writeText(text.value);$('#wizard').close();message(t('copied'))}
+ try{await navigator.clipboard.writeText(text.value);$('#copiedSpec').hidden=false}
  catch{text.focus();text.select()}
 }
-$('#newSite').onclick=()=>run(async()=>{
- const address=await buttonAction('address')
- $('#address').textContent=address.IP?'DNS · A → '+address.IP:t('ipMissing')
- $('#createForm').reset()
- $('#domainInput').setCustomValidity('')
- $('#newOwner').textContent=t('domainName')+' · '+$('#user').textContent
- $('#kind').onchange()
- $('#builder').showModal()
-})
+function builderStage(settings){
+ $('#domainStage').hidden=settings
+ $('#configStage').hidden=!settings
+ $('#builderTitle').textContent=settings?'3/3 · '+t('setupStep'):'2/3 · '+t('domainStep')
+ $('#chosenDomain').textContent=$('#domainInput').value.trim().toLowerCase()
+ $('#wpEmail').disabled=!settings||$('#kind').value!=='wp'
+ if($('#builder').open)$(settings?'#kind':'#domainInput').focus()
+}
+$('#toDNS').onclick=()=>builderStage(false)
+$('#toSpec').onclick=()=>{$('#builder').close();$('#wizard').showModal()}
+$('#skipBrief').onclick=$('#toDomain').onclick=()=>{
+ const useDB=!$('#briefResult').hidden&&$('#needDB').value==='yes'
+ $('#wizard').close()
+ run(async()=>{
+  const address=await buttonAction('address')
+  $('#address').textContent=address.IP?'DNS · A → '+address.IP:t('ipMissing')
+  $('#createForm').reset()
+  $('#domainInput').setCustomValidity('')
+  $('#newOwner').textContent=t('ownerLabel')+' · '+$('#user').textContent
+  $('#kind').onchange()
+  $('#makeDB').checked=useDB
+  builderStage(false)
+  $('#builder').showModal()
+  $('#domainInput').focus()
+ })
+}
 $('#kind').onchange=()=>{
  const kind=$('#kind').value
  $('#makeDB').disabled=['php','wp'].includes(kind)
@@ -729,6 +768,7 @@ $('#kind').onchange=()=>{
  $('#makeDB').closest('label').hidden=kind!=='blank'
  $('#emailBox').hidden=kind!=='wp'
  $('#wpEmail').required=kind==='wp'
+ $('#wpEmail').disabled=kind!=='wp'
 }
 
 $('#domainInput').oninput=()=>$('#domainInput').setCustomValidity('')
@@ -738,6 +778,7 @@ $('#createForm').onsubmit=async e=>{
  if(name.length>253||!name.includes('.')||name.split('.').some(v=>!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(v))||Array.from($('#site').options).some(o=>o.value===name)){
    await ask('checkInput',t('invalidDomain'),null,true);$('#domainInput').focus();return
  }
+ if(!$('#domainStage').hidden){builderStage(true);return}
  if(!await ask('create',$('#user').textContent+' · '+name))return
  $('#builder').close()
  changeSite('create',{kind:$('#kind').value,lang:document.documentElement.lang,email:$('#wpEmail').value,database:$('#makeDB').checked,ssl:$('#makeSSL').checked,force:$('#makeSSL').checked},name)

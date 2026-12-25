@@ -88,6 +88,8 @@ sign = hmac.new(key, (cookies["__Host-cdstate"]+".admin").encode(), hashlib.sha2
 call("auth", b"", {"X-CD-User":"admin","X-CD-Signature":sign.hexdigest()})
 assert "cdstudent" in call("sites")["Users"]
 assert call("sites")["SiteIndex"]["cdstudent"]==["lesson.test"]
+manage("test.test","address",403)
+manage("test.test","create",403,kind="html")
 assert call("sites")["PanelManage"]=="https://drop.test:8083/cleverdrop-admin/"
 switched=call("sites?owner=cdstudent")
 assert "SiteIndex" not in switched

@@ -169,7 +169,11 @@ footer a{color:inherit;text-decoration:none}
 #address{font:600 16px monospace;background:#202020;color:#83d6ff;padding:12px;border-left:3px solid var(--blue);user-select:all}
 #wizard{width:min(620px,94vw)}
 #briefText{width:100%;margin:15px 0;padding:14px;font:inherit;background:#202020;color:white;resize:vertical}
-#openWizard{color:#dac4ff}
+.flowActions{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:18px}
+#domainStage label,#configStage label{display:block;margin:12px 0}
+#address,#chosenDomain,#copiedSpec{color:#83d8ff;overflow-wrap:anywhere}
+#toDomain{margin-top:14px}
+#builder select{width:100%}
 
 
 #adminUpdate{color:#91dcff;white-space:nowrap}
