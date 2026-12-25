@@ -21,7 +21,7 @@ git -C "$tmp/repo" -c user.name=test -c user.email=test@example.org commit -qm f
 git -C "$tmp/repo" tag "$(cat VERSION)"
 sed -e 's|^cfg=.*|cfg=$TEST_ROOT/cfg|' -e 's|^repo=.*|repo=$TEST_ROOT/repo|' \
   -e 's|^\[\[ $EUID .*|:|' -e 's|^exec 9>.*|:|' -e 's|^flock .*|:|' \
-  -e 's|/opt/cleverdrop/VERSION|"$TEST_ROOT/installed"|' setup.sh > "$tmp/check"
+  -e 's|/opt/cleverdrop/VERSION|"$TEST_ROOT/installed"|g' setup.sh > "$tmp/check"
 bash "$tmp/check" update
 [[ $(bash "$tmp/check" version) == "$(cat VERSION)" ]]
 bash "$tmp/check" update | grep -F 'Already installed'
