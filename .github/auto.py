@@ -9,6 +9,10 @@ assert not m.version('other')
 with tempfile.TemporaryDirectory() as d:
     m.root=Path(d)
     m.installed=m.root/'VERSION'
+    with patch.object(m.urllib.request,'urlopen') as url:
+        url.return_value.__enter__.return_value.read.return_value=b'[{"tag_name":"v1.0.1","published_at":"now","body":"notes"},{"tag_name":"v1.0.2","draft":true}]'
+        assert m.newest()=='v1.0.1'
+        assert m.json.loads((m.root/'releases.json').read_text())=={'v1.0.1':'notes'}
     m.installed.write_text('v0.1.0-beta.27')
     with patch.object(m,'newest',return_value='v0.1.0-beta.28'),patch.object(subprocess,'check_output') as policy,patch.object(subprocess,'run') as run:
         policy.return_value='Disabled'

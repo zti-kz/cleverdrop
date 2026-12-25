@@ -55,6 +55,9 @@ if [[ -n ${CD_AUTO_TAG:-} ]]; then
   [[ $1 == update && $tag == "$CD_AUTO_TAG" ]] || fail 'Release changed, automatic update deferred'
   [[ $(/usr/local/hestia/bin/v-list-sys-hestia-autoupdate plain) == Enabled ]] || fail 'Automatic updates disabled'
 fi
+if [[ -n ${CD_PANEL_TAG:-} ]]; then
+  [[ $tag == "$CD_PANEL_TAG" ]] || fail 'Release changed. Review the new version in CleverDrop.'
+fi
 echo "CleverDrop $tag"
 git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$repo" "$tmp/src"
 cd "$tmp/src"
@@ -72,6 +75,10 @@ elif [[ -e $cfg/server ]]; then
   host=$(sed -n 's/^CD_HOST=//p' "$cfg/server")
   [[ $host =~ ^[a-z0-9][a-z0-9.-]+\.[a-z0-9-]+$ ]] || fail 'Invalid installed domain'
   if [[ -s $cfg/admin ]]; then export CD_ADMIN="$(cat "$cfg/admin")"; fi
+  if [[ -s /opt/cleverdrop/VERSION && $(cat /opt/cleverdrop/VERSION) == "$tag" ]]; then
+    echo "Already installed: $tag"
+    exit 0
+  fi
   echo "Updating $host"
   CD_UPDATE_ONLY=1 bash install.sh <<< "$host"$'\n'"$host"
 else

@@ -240,3 +240,8 @@ body.busy #decision button{opacity:1}
 #techBody p{margin:4px 0}
 #versions .row div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 #versions .row span{color:#c5c5c5;font-size:13px}
+
+#whatsNewList article{padding-top:15px}
+#whatsNewList article+article{border-top:1px solid var(--line)}
+#whatsNewList a{color:#8cd7ff;font-weight:600}
+#whatsNewList p{color:#eee}

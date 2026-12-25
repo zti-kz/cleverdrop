@@ -1,5 +1,5 @@
 <?php
-// CleverDrop management. The privileged job accepts no arguments from HTTP.
+// CleverDrop management. The privileged job uses only the fixed GitHub repository and independently verified release.
 header("Cache-Control: no-store");
 header("Referrer-Policy: same-origin");
 session_start();
@@ -42,23 +42,45 @@ if (($read_only??true) || !empty($_SESSION["look"]) || ($_SESSION["userContext"]
 $base="/opt/cleverdrop-panel/";
 $version=trim((string)@file_get_contents("/opt/cleverdrop/VERSION"));
 $job=trim((string)@file_get_contents($base."status"));
+function cdText($s){return htmlspecialchars($s, ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
+function cdTag($s){return is_string($s)&&preg_match('/^v\d{1,8}\.\d{1,8}\.\d{1,8}(-beta\.\d{1,8})?$/D',$s);}
+$notesFile=$base."releases.json";
+$notes=time()-(int)@filemtime($notesFile)<7200 ? json_decode((string)@file_get_contents($notesFile),true) : [];
+$tags=array_values(array_filter(is_array($notes)?array_keys($notes):[],'cdTag'));
+usort($tags,fn($a,$b)=>version_compare(substr($b,1),substr($a,1)));
+$latest=$tags[0]??"";
+$updates=array_filter($tags,fn($tag)=>cdTag($version)&&version_compare(substr($tag,1),substr($version,1),'>'));
+$canStart=$version===""||!empty($updates);
+$pending=$_SESSION["cd_pending"]??null;
+if($pending && time()-$pending["at"]>1300){unset($_SESSION["cd_pending"]);$pending=null;}
 if ($_SERVER["REQUEST_METHOD"]==="POST"){
     if (!isset($_SESSION["cd_manage"]) || !is_string($_POST["cd_manage"]??null)
         || !hash_equals($_SESSION["cd_manage"],$_POST["cd_manage"]) ||
         !is_string($_POST["token"]??null) || !hash_equals($_SESSION["token"],$_POST["token"])
-        || $job==="running") denyCD();
+        || $job==="running" || $pending || !$canStart ||
+        ($_SESSION["cd_offer"]??null)!==[$version,$latest]) denyCD();
     unset($_SESSION["cd_manage"]);
-    if (@file_put_contents($base."request","start\n",LOCK_EX)===false){http_response_code(503);exit;}
+    if (@file_put_contents($base."request",($version?$latest:"start")."\n",LOCK_EX)===false){http_response_code(503);exit;}
+    $_SESSION["cd_pending"]=["from"=>$version,"to"=>$latest,"at"=>time()];
     session_write_close();
     header("Location: /cleverdrop-admin/?started=1",true,303);exit;
 }
 if ($_SERVER["REQUEST_METHOD"]!=="GET") denyCD();
-$_SESSION["cd_manage"]??=bin2hex(random_bytes(24));
+$busy=$job==="running"||($pending && isset($_GET["started"]));
+$success=false;
+$failed=$job==="error";
+if($pending&&!$busy){
+    $success=$job==="done"&&cdTag($version)&&(!$pending["from"]||$pending["to"]===$version);
+    if(!$success&&!$failed&&time()-$pending["at"]<15)$busy=true;
+    else {unset($_SESSION["cd_pending"]);$failed=!$success;}
+}
+if($busy)header("Refresh: 3; url=/cleverdrop-admin/");
+if(!$busy&&!$success&&$canStart){
+    $_SESSION["cd_manage"]=bin2hex(random_bytes(24));
+    $_SESSION["cd_offer"]=[$version,$latest];
+}
 $nonce=bin2hex(random_bytes(16));
-header("Content-Security-Policy: default-src 'none'; style-src 'nonce-$nonce'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
-$busy=$job==="running" || isset($_GET["started"]);
-if ($busy) header("Refresh: 5; url=/cleverdrop-admin/");
-$labels=["done"=>"Операция завершена", "error"=>"Ошибка. Проверьте журнал cleverdrop-panel.service", "running"=>"Выполняется…"];
+header("Content-Security-Policy: default-src 'none'; style-src 'nonce-$nonce'; script-src 'nonce-$nonce'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 ?>
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CleverDrop · HestiaCP</title>
@@ -67,17 +89,54 @@ $labels=["done"=>"Операция завершена", "error"=>"Ошибка. 
 .track::before{content:"";display:block;width:40%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#1daae2,#65e1c0);animation:slide 1.65s ease-in-out infinite alternate}
 @keyframes slide{from{transform:translateX(0)}to{transform:translateX(150%)}}
 @media(prefers-reduced-motion:reduce){.track::before{animation:none;width:100%}}
+main{box-sizing:border-box;width:min(540px,96vw);box-shadow:0 12px 40px #0004}
+h1{margin:0 0 12px}h2{font-size:16px}small{color:#c3c3c3}
+.success{color:#70dfba}.failure{color:#ffbc87}
+.action,button{display:block;text-align:center;text-decoration:none;background:#115b74;color:#fff;padding:10px;border:1px solid #4589a3;border-radius:4px;margin:16px 0 8px}
+.action:hover,button:hover{background:#167496}
+.notes{max-height:36vh;overflow:auto;padding:14px;background:#292929;border-radius:4px;overflow-wrap:anywhere}
+.notes p{white-space:pre-wrap;margin:4px 0 14px}
+#seconds{font-variant-numeric:tabular-nums}
 </style>
-<main><a href="/">← HestiaCP</a><h1>CleverDrop · <?= htmlspecialchars($version) ?></h1>
+<main>
+<h1>CleverDrop <?= cdText($version) ?></h1>
 <?php if($busy): ?>
 <p id="progressTitle" role="status"><?= $version?"Обновляем":"Устанавливаем" ?> CleverDrop. Пожалуйста, подождите…</p>
 <div class="track" role="progressbar" aria-labelledby="progressTitle"></div>
+<?php elseif($success): ?>
+<p class="success" role="status">✓ <?= $pending["from"]?"Обновление завершено":"Установка завершена" ?></p>
+<a class="action" id="return" href="https://@HOST@/?updated=<?= rawurlencode($version) ?>&amp;from=<?= rawurlencode($pending["from"]) ?>">Вернуться в CleverDrop</a>
+<small>Автоматический переход через <span id="seconds">7</span> с.</small>
+<script nonce="<?= $nonce ?>">
+const link=document.getElementById('return'),counter=document.getElementById('seconds')
+let remaining=7
+const timer=setInterval(()=>{
+    counter.textContent=--remaining
+    if(!remaining){clearInterval(timer);location.replace(link.href)}
+},1000)
+link.onclick=e=>{e.preventDefault();clearInterval(timer);location.replace(link.href)}
+</script>
 <?php else: ?>
-<p><?= $labels[$job]??"" ?></p>
-<p><?= $version?"Обновление до последнего релиза GitHub перезапустит CleverDrop. Дождитесь окончания публикаций.":"Установка выполняется на свободном домене. Настройте DNS и откройте порты 80 и 443." ?></p>
+<?php if($failed): ?><p class="failure">Операция не завершена. Проверьте журнал cleverdrop-panel.service.</p><?php endif; ?>
+<?php if(!$version): ?>
+<p>Установка на свободном домене <strong>@HOST@</strong>. Настройте DNS и откройте порты 80 и 443.</p>
+<?php elseif(!$latest||!cdTag($version)): ?>
+<p>Не удалось проверить доступную версию. Проверка GitHub выполняется каждый час.</p>
+<?php elseif(!$updates): ?>
+<p class="success">✓ Установлена актуальная версия. Обновление не требуется.</p>
+<?php else: ?>
+<h2>Что изменится в <?= cdText($latest) ?></h2>
+<div class="notes"><?php foreach($updates as $tag): ?>
+<strong><?= cdText($tag) ?></strong><p><?= cdText(trim($notes[$tag])?:"Для этой версии нет описания.") ?></p>
+<?php endforeach; ?></div>
+<p>Обновление перезапустит CleverDrop. Дождитесь завершения публикаций.</p>
+<?php endif; ?>
+<?php if($canStart): ?>
 <form method="post" action="/cleverdrop-admin/">
-<input type="hidden" name="token" value="<?= htmlspecialchars($_SESSION["token"],ENT_QUOTES) ?>">
-<input type="hidden" name="cd_manage" value="<?= htmlspecialchars($_SESSION["cd_manage"],ENT_QUOTES) ?>">
-<p><strong>@HOST@</strong></p>
-<button><?= $version?"Обновить CleverDrop":"Установить CleverDrop" ?></button></form>
-<?php endif; if($version): ?><a href="https://@HOST@/">Открыть CleverDrop ↗</a><?php endif; ?></main></html>
+<input type="hidden" name="token" value="<?= cdText($_SESSION["token"]) ?>">
+<input type="hidden" name="cd_manage" value="<?= cdText($_SESSION["cd_manage"]) ?>">
+<button><?= $version?"Обновить до ".cdText($latest):"Установить CleverDrop" ?></button></form>
+<?php endif; ?>
+<?php if($version): ?><a class="<?= $canStart?'':'action' ?>" href="https://@HOST@/">Вернуться в CleverDrop</a>
+<?php else: ?><a href="/">Вернуться в HestiaCP</a><?php endif; ?>
+<?php endif; ?></main></html>

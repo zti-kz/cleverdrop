@@ -1,5 +1,7 @@
 const $=s=>document.querySelector(s)
 const strings={
+whatsNew:['Что нового в CleverDrop','CleverDrop жаңалықтары','What’s new in CleverDrop'],
+updateFlow:['До обновления можно прочитать список изменений. После успешной установки CleverDrop откроет новые возможности через 7 секунд. Повторная установка той же версии пропускается.','Жаңарту алдында өзгерістер тізімін оқыңыз. Орнатудан кейін 7 секундта жаңалықтар ашылады. Бірдей нұсқа қайта орнатылмайды.','Review changes before updating. After success, CleverDrop returns in 7 seconds and shows what changed. Matching versions are skipped.'],
 reviewRelease:["Понятное сравнение копии с сайтом, подписи баз данных и действия только для изменённых данных.", "Көшірмені сайтпен салыстыру, дерекқор атаулары және тек өзгерген деректерге арналған әрекеттер.", "Clear backup comparisons, labeled databases and actions for changed data only."],
 restoreTitle:["Что изменится при восстановлении", "Қалпына келтіргенде не өзгереді", "What restoring will change"],
 publishTitle:["Что изменится на сайте", "Сайтта не өзгереді", "What publishing will change"],
@@ -86,7 +88,7 @@ noDomains:['Нет сайтов','Сайт жоқ','No sites'],
 noMatch:['Совпадений нет','Сәйкестік жоқ','No matches'],
 emptySites:['У этого пользователя пока нет доступных сайтов.','Бұл пайдаланушыда әзірше қолжетімді сайттар жоқ.','This user has no available sites yet.'],
 releaseActions:['Обновление из окна релизов и раздела обновлений HestiaCP без ввода домена.','Домен енгізбей, шығарылымдар терезесінен және HestiaCP жаңартуларынан жаңарту.','Update from Releases or HestiaCP Updates without typing the domain.'],
-adminUpdate:['Обновить CleverDrop','CleverDrop жаңарту','Update CleverDrop'],
+adminUpdate:['Проверить обновления','Жаңартуларды тексеру','Check for updates'],
 releaseMenu:['Кнопки обновления в CleverDrop и HestiaCP. Исправлена сборка через systemd.','HestiaCP мәзіріне CleverDrop қосылды. Systemd арқылы құрастыру түзетілді.','CleverDrop in the HestiaCP toolbar and a fix for systemd update builds.'],
 releaseEntry:['Исправлен переход в управление CleverDrop из закладки и по внешней ссылке.','Бетбелгі мен сыртқы сілтеме арқылы CleverDrop басқаруына кіру түзетілді.','Fixed access to CleverDrop management from bookmarks and external links.'],
 releaseSuite:["IP в настройках DNS, автоопределение базы, сравнение файлов и SQL, автоматический откат, мастер ТЗ, снимки до и после, установка и обновление через HestiaCP.", "DNS үшін IP, дерекқорды анықтау, файлдар мен SQL салыстыру, автоматты қалпына келтіру, ЖИ тапсырмасы, екі сурет және HestiaCP арқылы орнату мен жаңарту.", "DNS address, database detection, file and SQL comparisons, automatic rollback, AI brief wizard, before and after snapshots, installation and updates in HestiaCP."],
@@ -953,6 +955,18 @@ const drop=$('#drop')
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')}
 drop.ondragleave=()=>drop.classList.remove('over')
 drop.ondrop=e=>{e.preventDefault();drop.ondragleave();selectFile([...e.dataTransfer.files])}
+function showUpdateReturn(){
+ const saved=sessionStorage.getItem('cdUpdateReturn')
+ if(!saved)return
+ sessionStorage.removeItem('cdUpdateReturn')
+ const [updated,from]=JSON.parse(saved)
+ const entries=[...document.querySelectorAll('#releases article')]
+ if(entries[0]?.querySelector('a')?.textContent!==updated)return
+ const index=entries.findIndex(el=>el.querySelector('a')?.textContent===from)
+ const news=$('#whatsNewList')
+ news.replaceChildren(...entries.slice(0,index>0?index:1).map(el=>el.cloneNode(true)))
+ $('#whatsNew').showModal()
+}
 async function authenticate(user,signature){
  await api('auth',{},'',{'X-CD-User':user,'X-CD-Signature':signature})
  sessionStorage.removeItem('signedOut')
@@ -971,6 +985,8 @@ $('#logout').onclick=()=>run(async()=>{
  location.reload()
 })
 run(async()=>{
+ const query=new URLSearchParams(location.search)
+ if(query.has('updated'))sessionStorage.setItem('cdUpdateReturn',JSON.stringify([query.get('updated'),query.get('from')]))
  const hash=location.hash.slice(1);history.replaceState(null,'','/')
  if(hash){
    const [user,signature]=hash.split('.')
@@ -981,4 +997,6 @@ run(async()=>{
    try{await silentLogin()}catch{throw Error('401')}
    await sites()
  }
+ showUpdateReturn()
+
 })

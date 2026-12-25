@@ -16,7 +16,7 @@ if [[ $1 == panel-install ]]; then
  read -r confirm
  [[ $CD_ADMIN == admin && $CD_FRESH_ONLY == 1 && $host == drop.test && $confirm == drop.test ]]
 else
- [[ $1 == update ]]
+ [[ $1 == update && $CD_PANEL_TAG == v1.0.2 ]]
 fi
 echo "$1" >> /opt/cleverdrop-panel/results
 STUB
@@ -24,7 +24,13 @@ sudo mv /etc/cleverdrop/server /etc/cleverdrop/server.ci
 for mode in panel-install update; do
  if [[ $mode == update ]]; then sudo mv /etc/cleverdrop/server.ci /etc/cleverdrop/server; fi
  sudo rm -f /opt/cleverdrop-panel/status
- echo arbitrary | sudo -u hestiaweb tee "$p/request" >/dev/null
+  if [[ $mode == update ]]; then
+    sudo install -d /opt/cleverdrop
+    echo v1.0.1 | sudo tee /opt/cleverdrop/VERSION >/dev/null
+    echo v1.0.2 | sudo -u hestiaweb tee "$p/request" >/dev/null
+  else
+    echo start | sudo -u hestiaweb tee "$p/request" >/dev/null
+  fi
  for i in {1..40}; do
   if grep -q done "$p/status" 2>/dev/null; then break; fi
   sleep .25

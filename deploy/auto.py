@@ -22,8 +22,14 @@ def newest():
     url='https://api.github.com/repos/zti-kz/cleverdrop/releases?per_page=50'
     with urllib.request.urlopen(url,timeout=20) as r:
         releases=json.loads(r.read(4<<20))
-    tags=[r['tag_name'] for r in releases if not r.get('draft') and r.get('published_at') and version(r['tag_name'])]
-    return max(tags,key=version)
+    notes={r['tag_name']:(r.get('body') or r.get('name') or '')[:6000]
+           for r in releases if not r.get('draft') and r.get('published_at') and version(r['tag_name'])}
+    latest=max(notes,key=version)
+    tmp=root/'releases.tmp'
+    tmp.write_text(json.dumps(notes,ensure_ascii=False),encoding='utf-8')
+    tmp.chmod(0o644)
+    tmp.replace(root/'releases.json')
+    return latest
 
 def enabled():
     try:

@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as folder:
     if($_SERVER["REQUEST_METHOD"]==="GET" && empty($_SERVER["HTTP_REFERER"])) {http_response_code(400);exit;}
     ''')
     (d/'auth.php').write_text('<?php session_start();$_SESSION=["user"=>"admin","token"=>"test","VERSION"=>"v","userContext"=>"admin","look"=>$_GET["look"]??""];')
-    (d/'admin.php').write_text(Path("deploy/admin.php").read_text().replace("@ADMIN@","admin").replace("@HOST@","drop.test").replace("/opt/cleverdrop-panel/",d.as_posix()+"/"))
+    (d/'admin.php').write_text(Path("deploy/admin.php").read_text().replace("/opt/cleverdrop/VERSION",d.as_posix()+"/VERSION").replace("@ADMIN@","admin").replace("@HOST@","drop.test").replace("/opt/cleverdrop-panel/",d.as_posix()+"/"))
     (d/'cleverdrop-admin').mkdir()
     shutil.copyfile(d/'admin.php',d/'cleverdrop-admin/index.php')
     with socket.socket() as sock:
@@ -55,6 +55,26 @@ with tempfile.TemporaryDirectory() as folder:
             assert send('/admin.php',cookie,form).status==303
             assert (d/'request').read_text()=="start\n"
             assert send('/admin.php',cookie,form).status==403
+        ref=f'http://127.0.0.1:{port}/'
+        (d/'VERSION').write_text('v1.0.2')
+        assert 'id="seconds"' in send('/admin.php',cookie,ref=ref).text
+        assert '<form' not in send('/admin.php',cookie,ref=ref).text
+        notes=d/'releases.json'
+        notes.write_text('{"v1.0.2":"previous"}')
+        same=send('/admin.php',cookie,ref=ref)
+        assert '<form' not in same.text and 'id="seconds"' not in same.text
+        notes.write_text('{"v1.0.2":"previous","v1.0.3":"<new>","v1.0.4":"latest"}')
+        offer=send('/admin.php',cookie,ref=ref).text
+        assert '&lt;new&gt;' in offer and 'latest' in offer and 'previous' not in offer
+        form['cd_manage']=re.search('name="cd_manage" value="([^"]+)"',offer)[1]
+        assert send('/admin.php',cookie,form).status==303
+        assert (d/'request').read_text().strip()=='v1.0.4'
+        (d/'VERSION').write_text('v1.0.4')
+        done=send('/admin.php',cookie,ref=ref).text
+        assert 'updated=v1.0.4&amp;from=v1.0.2' in done and '<form' not in done
+        assert 'id="seconds"' not in send('/admin.php',cookie,ref=ref).text
+        assert send('/admin.php',cookie,form).status==403
+        (d/'VERSION').write_text('v1.0.2')
         if os.getenv('CD_BROWSER'):
             from playwright.sync_api import sync_playwright
             with sync_playwright() as p:
@@ -64,7 +84,13 @@ with tempfile.TemporaryDirectory() as folder:
                 page.goto(base+'/auth.php')
                 page.goto(base+'/cleverdrop-admin/')
                 page.wait_for_selector('form button',timeout=4500)
-                print('Chrome: direct admin entry OK')
+                page.route('https://drop.test/**',lambda route:route.fulfill(body='returned'))
+                page.click('form button')
+                (d/'VERSION').write_text('v1.0.4')
+                page.wait_for_selector('#seconds',timeout=7000)
+                assert page.inner_text('#seconds')=='7'
+                page.wait_for_url('https://drop.test/?updated=v1.0.4&from=v1.0.2',timeout=9500)
+                print('Chrome: release notes, panel and countdown OK')
                 browser.close()
     finally:
         proc.terminate()

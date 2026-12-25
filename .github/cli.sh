@@ -24,6 +24,7 @@ sed -e 's|^cfg=.*|cfg=$TEST_ROOT/cfg|' -e 's|^repo=.*|repo=$TEST_ROOT/repo|' \
   -e 's|/opt/cleverdrop/VERSION|"$TEST_ROOT/installed"|' setup.sh > "$tmp/check"
 bash "$tmp/check" update
 [[ $(bash "$tmp/check" version) == "$(cat VERSION)" ]]
+bash "$tmp/check" update | grep -F 'Already installed'
 echo CD_HOST=invalid > "$tmp/cfg/server"
 if bash "$tmp/check" update; then exit 1; fi
 rm "$tmp/cfg/server"

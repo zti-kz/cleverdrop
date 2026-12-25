@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg?v=9"><link rel="stylesheet" href="/style.css?v=103"></head>
+<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg?v=9"><link rel="stylesheet" href="/style.css?v=104"></head>
 <body><header><nav>
 <div class="brand"><img src="/logo.svg?v=9" width="34" height="34" alt="CleverDrop"><span aria-hidden="true">CleverDrop</span></div><span id="user"></span>
 <div class="tools"><button id="returnAdmin" hidden type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l5 4 4-7 4 7 5-4-2 10H5zM6 20h12"/><circle cx="3" cy="6" r="1"/><circle cx="12" cy="3" r="1"/><circle cx="21" cy="6" r="1"/></svg></button><button id="files" class="primary" hidden data-i="manager"></button><button id="updates" aria-haspopup="dialog" aria-controls="releases"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6m3-4v5l3 2"/></svg></button><select id="lang" aria-label="Language"><option>RU</option><option>KK</option><option>EN</option></select>
@@ -13,9 +13,15 @@
 <p id="decisionText"></p>
 <div class="decisionActions"><button type="button" id="decline" data-close data-i="cancel"></button><button class="primary" id="accept" type="submit"></button></div>
 </form></dialog>
+<dialog id="whatsNew" class="config" aria-labelledby="newsTitle">
+<div class="bar"><h2 id="newsTitle" data-i="whatsNew"></h2><button data-close data-i="closeDialog"></button></div>
+<div id="whatsNewList"></div>
+</dialog>
 <dialog id="releases" aria-labelledby="releaseTitle">
-<form method="dialog"><h2 id="releaseTitle" data-i="updates"></h2><a id="adminUpdate" class="primary" hidden target="_blank" rel="noopener noreferrer" data-i="adminUpdate"></a><button id="dismiss">×</button></form>
-<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.0.3" target="_blank" rel="noopener">v1.0.3</a> · <span data-i="installed"></span>
+<form method="dialog"><h2 id="releaseTitle" data-i="updates"></h2><a id="adminUpdate" class="primary" hidden data-i="adminUpdate"></a><button id="dismiss">×</button></form>
+<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.0.4" target="_blank" rel="noopener">v1.0.4</a> · <span data-i="installed"></span>
+<p data-i="updateFlow"></p></article>
+<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.0.3" target="_blank" rel="noopener">v1.0.3</a>
 <p data-i="reviewRelease"></p></article>
 <article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.0.2" target="_blank" rel="noopener">v1.0.2</a>
 <p data-i="flowRelease"></p></article>
@@ -205,4 +211,4 @@
 <progress aria-labelledby="message" id="meter" max="100" hidden></progress>
 </aside>
 <footer><a href="https://hoster.zti.kz/cleverdrop.html" target="_blank" rel="noopener noreferrer">Institute of Intellectual Technologies</a></footer>
-<script src="/app.js?v=103"></script></body></html>
+<script src="/app.js?v=104"></script></body></html>

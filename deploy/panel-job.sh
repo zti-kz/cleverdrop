@@ -10,6 +10,12 @@ export CD_ADMIN="$(cat "$p/admin")"
 host=$(cat "$p/host")
 if [[ -s /etc/cleverdrop/server ]]; then
   grep -Fxq "CD_HOST=$host" /etc/cleverdrop/server
+  if [[ -z ${CD_AUTO_TAG:-} && -s /opt/cleverdrop/VERSION ]]; then
+    # Only compare against the reviewed tag. setup still resolves the release independently.
+    IFS= read -r -n 64 reviewed < "$p/request"
+    [[ $reviewed =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
+    export CD_PANEL_TAG="$reviewed"
+  fi
   "$p/setup" update
 else
   export CD_FRESH_ONLY=1
