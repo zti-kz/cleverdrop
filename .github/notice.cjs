@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('fs')
+assert.doesNotMatch(fs.readFileSync('web/app.js','utf8'),/\b(?:alert|confirm|prompt|reportValidity)\s*\(/)
 const nodes={}
-global.document={documentElement:{},querySelectorAll:()=>[],querySelector:k=>nodes[k]??={selectedIndex:0,classList:{toggle(){}},removeAttribute(n){delete this[n]}}}
+global.document={documentElement:{},querySelectorAll:()=>[],querySelector:k=>nodes[k]??={addEventListener(){},selectedIndex:0,classList:{toggle(){}},removeAttribute(n){delete this[n]}}}
 const controls=[{setAttribute(){}}]
 document.body={classList:{toggle(){}}}
 document.addEventListener=()=>{}

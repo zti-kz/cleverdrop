@@ -1,9 +1,14 @@
 const $=s=>document.querySelector(s)
 const strings={
+releaseDialogs:['Подсветка шагов, встроенные окна и редактируемое имя версии по домену, дате и времени.','Қадамдарды бөлектеу, кірістірілген терезелер және домен, күн мен уақыттан құралатын нұсқа атауы.','Highlighted steps, in-app dialogs and editable names based on the domain, date and time.'],
+versionName:['Название версии','Нұсқа атауы','Version name'],
+changeDbChoice:['Изменить выбор базы','Дерекқор таңдауын өзгерту','Change database selection'],
+checkInput:['Проверьте поле','Өрісті тексеріңіз','Check this field'],
+saveLabel:['Сохранить','Сақтау','Save'],
 stable:["Публикация на действующий сайт, частичные ZIP, отчёт ИИ и именованные точки восстановления.", "Жұмыс істейтін сайтқа жариялау, ішінара ZIP, ЖИ есебі және атаулы қалпына келтіру нүктелері.", "Live publishing, partial ZIPs, AI notes and named restore points."],
 statusTools:["Дополнительные инструменты", "Қосымша құралдар", "More tools"],
 savePoint:["Сохранить версию", "Нұсқаны сақтау", "Save version"],
-pointName:["Название версии. Хранятся последние 5 копий, включая автоматические.", "Нұсқа атауы. Автоматты көшірмелермен бірге соңғы 5 нұсқа сақталады.", "Version name. Only the last 5 backups are kept, including automatic backups."],
+pointName:["Хранятся последние 5 копий, включая автоматические.", "Автоматты көшірмелермен бірге соңғы 5 нұсқа сақталады.", "Only the last 5 backups are kept, including automatic backups."],
 mergeFiles:["Обновить файлы из ZIP, остальные сохранить", "ZIP файлдарын жаңарту, қалғанын сақтау", "Update files from ZIP and keep all others"],
 replaceFiles:["Полностью заменить файлы сайта", "Сайт файлдарын толық ауыстыру", "Replace all website files"],
 removeAlert:["Будут удалены файлы, которых нет в ZIP. Количество", "ZIP ішінде жоқ файлдар жойылады. Саны", "Files missing from ZIP will be deleted. Count"],
@@ -296,6 +301,47 @@ async function run(fn){
    }else message(t(e.message),true)
  }finally{setBusy(false)}
 }
+function suggestedName(domain,now=new Date()){
+ const pad=n=>String(n).padStart(2,'0')
+ const date=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-')
+ const time=[now.getHours(),now.getMinutes(),now.getSeconds()].map(pad).join('-')
+ return domain.slice(0,60)+'_'+date+'_'+time
+}
+function ask(action,detail,initial=null,notice=false){
+ const box=$('#decision'),field=$('#versionName'),edit=initial!==null
+ if(box.open)return Promise.resolve(null)
+ clearTimeout(waitTimer)
+ message('')
+ $('#decisionTitle').textContent=t(action)
+ $('#decisionText').textContent=detail
+ $('#nameRow').hidden=!edit
+ $('#decline').hidden=notice
+ const accept=$('#accept')
+ accept.textContent=t(notice?'closeDialog':edit?'saveLabel':action)
+ field.value=initial??''
+ field.oninput=()=>{accept.disabled=edit&&!field.value.trim()}
+ field.oninput()
+ return new Promise(resolve=>{
+   let result=null
+   $('#decisionForm').onsubmit=e=>{
+     e.preventDefault()
+     if(accept.disabled)return
+     result=edit?field.value.trim():true
+     box.close()
+   }
+   box.onclose=()=>{field.value='';resolve(result)}
+   box.showModal()
+   if(edit){field.focus();field.select()}
+   else (notice?accept:$('#decline')).focus()
+ })
+}
+for(const form of [$('#createForm'),$('#briefForm')]){
+ form.addEventListener('invalid',event=>{
+   event.preventDefault()
+   const input=event.target
+   if(!$('#decision').open)ask('checkInput',input.validationMessage,null,true).then(()=>input.focus())
+ },true)
+}
 function reset(){
  $('#review').hidden=true;pending=null;digest=null
 }
@@ -470,6 +516,7 @@ async function load(){
  if(meta.detected)message(t('autoDB')+' · '+meta.db)
  $('#facts').textContent=[details.stack,meta.backend,meta.ssl==='yes'?'SSL ✓':meta.ssl==='no'?'HTTP':'',current.db?'MariaDB':'',t('fileCount')+' '+details.files].filter(Boolean).join('  ·  ')
  $('#rollback').hidden=$('#changes').hidden=!current.history.length
+ if(!$('#walk').hidden&&guideStep===4)highlightGuide(false)
  for(const v of current.history){
    const b=document.createElement('button'),row=document.createElement('div')
    row.className='row'
@@ -483,18 +530,43 @@ let guideStep=1
 function startGuide(){
  guideStep=1;$('#walk').hidden=false;localStorage.cdIntro='1';guideText()
 }
+const narrowGuide=matchMedia('(max-width:900px)')
+function clearGuide(){
+ for(const item of document.querySelectorAll('.guideActive')){
+   item.classList.remove('guideActive')
+   item.removeAttribute('aria-current')
+ }
+}
+function highlightGuide(scroll=true){
+ clearGuide()
+ const walk=$('#walk')
+ const card=$(['#downloadCard','#ai','#drop','#overview'][guideStep-1])
+ const target=narrowGuide.matches?card:$('#overview')
+ if(walk.nextElementSibling!==target)target.before(walk)
+ const items=guideStep===4?[$('#visit'),$('#rollback'),$('#changes')].filter(el=>!el.hidden):[card]
+ for(const el of items.length?items:[card]){
+   el.classList.add('guideActive')
+   el.setAttribute('aria-current','step')
+ }
+ walk.dataset.step=guideStep
+ if(scroll&&narrowGuide.matches)walk.scrollIntoView({block:'start'})
+}
+narrowGuide.onchange=()=>{if(!$('#walk').hidden)highlightGuide(false)}
 function guideText(){
+ highlightGuide()
  $('#stepNo').textContent=t('guide')+' · '+guideStep+'/4'
  $('#stepText').textContent=t('guide'+guideStep)
  $('#continueGuide').hidden=guideStep===4
+ if(guideStep===4)$('#skipGuide').focus({preventScroll:true})
 }
 $('#guide').onclick=startGuide
 $('#continueGuide').onclick=()=>{guideStep++;guideText()}
-$('#skipGuide').onclick=()=>$('#walk').hidden=true
+$('#skipGuide').onclick=()=>{
+ clearGuide();$('#walk').hidden=true;$('#overview').before($('#walk'))
+}
 $('#savePoint').onclick=()=>run(async()=>{
- const label=prompt(t('pointName'))?.trim()
+ const label=await ask('savePoint',t('pointName'),suggestedName($('#site').value))
  if(!label)return
- if([...label].length>80){message(t('pointName')+' · max 80',true);return}
  message(t('please')+' · '+t('savePoint'),false,true)
  await api('checkpoint',{rev:current.rev},label)
  await load();$('#changes').open=true;message(t('done'))
@@ -660,13 +732,13 @@ $('#kind').onchange=()=>{
 }
 
 $('#domainInput').oninput=()=>$('#domainInput').setCustomValidity('')
-$('#createForm').onsubmit=e=>{
+$('#createForm').onsubmit=async e=>{
  e.preventDefault()
  const name=$('#domainInput').value.trim().toLowerCase()
  if(name.length>253||!name.includes('.')||name.split('.').some(v=>!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(v))||Array.from($('#site').options).some(o=>o.value===name)){
-   $('#domainInput').setCustomValidity(t('invalidDomain'));$('#domainInput').reportValidity();return
+   await ask('checkInput',t('invalidDomain'),null,true);$('#domainInput').focus();return
  }
- if(!confirm(t('create')+' · '+$('#user').textContent+' · '+name+'?'))return
+ if(!await ask('create',$('#user').textContent+' · '+name))return
  $('#builder').close()
  changeSite('create',{kind:$('#kind').value,lang:document.documentElement.lang,email:$('#wpEmail').value,database:$('#makeDB').checked,ssl:$('#makeSSL').checked,force:$('#makeSSL').checked},name)
 }
@@ -696,8 +768,8 @@ function preferences(){
 $('#settings').onclick=preferences
 $('#retest').onclick=()=>{$('#preferences').close();preferences()}
 $('#settingsFiles').onclick=()=>{$('#preferences').close();$('#files').click()}
-function applySetting(action,opts={},detail=''){
- if(!confirm(t(({redirect:'forceHTTPS',php:'changePHP',cache:'clearCache'})[action]||action)+' · '+$('#site').value+detail+'?'))return false
+async function applySetting(action,opts={},detail=''){
+ if(!await ask(action==='cache'?'clearCache':action,$('#site').value+detail))return false
  $('#preferences').close();changeSite(action,opts);return true
 }
 $('#certBtn').onclick=()=>applySetting('cert',{force:true})
@@ -718,7 +790,7 @@ $('#site').onchange=()=>run(async()=>{
 })
 $('#db').onchange=()=>run(async()=>{
  if($('#preferences').open)$('#preferences').close()
- if(metadata.db&&!confirm(t('db')+' · '+metadata.db+' → '+($('#db').value||t('none'))+'?')){$('#db').value=metadata.db;return}
+ if(metadata.db&&!await ask('changeDbChoice',metadata.db+' → '+($('#db').value||t('none'))+'?')){$('#db').value=metadata.db;return}
  reset();current=null
  await api('bind',{db:$('#db').value},'');await load()
 })
@@ -744,10 +816,10 @@ $('#cancel').onclick=reset
 function publishScope(scope){return run(async()=>{
  if(!digest?.[scope])return
  const files=scope!=='database',db=scope!=='files'
- const question=[files?t('confirm')+' '+$('#site').value+'?':t('keepFiles'),db?t('confirmDB')+' '+current.db:t('keepDB')]
+ const question=[files?t(!pending.id&&$('#strategy').value==='yes'?'mergeFiles':'confirm')+' '+$('#site').value+'?':t('keepFiles'),db?t('confirmDB')+' '+current.db:t('keepDB')]
  if(files&&pending.removed)question.unshift(t('removeAlert')+' · '+pending.removed)
  if(db&&metadata.conflict){message(t('conflictDB')+' · '+metadata.conflict,true);return}
- if(!confirm(question.join('\n')))return
+ if(!await ask(pending.id?'restore':'publish',question.join('\n')))return
  message(t('publishing'),false,true)
  const result=await api('publish',{...params(),scope,sql:db?'yes':'no',digest:digest[scope]},pending.file||'')
  try{await load()}catch(e){

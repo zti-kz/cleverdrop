@@ -206,3 +206,19 @@ footer a{color:inherit;text-decoration:none}
 #strategy{width:100%;max-width:100%;margin:0 0 12px}
 #moreTools{margin-top:18px}#moreTools .shortcuts,#dbTools{margin:12px 0}
 #dbConflict,#review .warning{color:#ffc36b}
+
+#decision{width:min(440px,94vw)}
+#decisionText{white-space:pre-line;line-height:1.55}
+.decisionActions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:20px}
+body.busy #decision button{opacity:1}
+#decision #accept{background:#135b78;border-color:#4087a4}
+#decision #accept:disabled{opacity:.5}
+#walk{scroll-margin-top:75px}
+#walk[data-step="2"]{border-color:#c7a5ff}
+#walk[data-step="3"]{border-color:var(--green)}
+.guideActive{outline:2px solid var(--step,var(--blue));outline-offset:2px;box-shadow:0 0 20px #42baff30}
+.actions section.guideActive{background:color-mix(in srgb,var(--step) 9%,#303030);box-shadow:0 0 22px color-mix(in srgb,var(--step) 23%,transparent)}
+.actions section.guideActive h2{background:color-mix(in srgb,var(--step) 17%,#414141)}
+.actions #walk{margin:0}
+.actions #walk p{padding:0;margin:.65em 0}
+.actions #walk button{width:auto;margin:0}
