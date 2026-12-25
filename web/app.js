@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s)
 const strings={
+coursePractice:["Полноэкранный курс, проект портфолио, тест с разбором, повторное обучение и сертификат с приложением.","Толық экранды курс, портфолио жобасы, жауаптарды талдау, қайта оқу және қосымшасы бар сертификат.","Full-screen portfolio course, case questions with feedback, retakes and redesigned certificate with transcript."],
 courseRelease:["Курс по сайтостроению с ИИ на трёх языках, итоговый тест, диплом с приложением и имя из HestiaCP.","Үш тілдегі сайт жасау курсы, қорытынды тест, қосымшасы бар диплом және HestiaCP профиліндегі аты-жөн.","Website course in three languages, final test, diploma with transcript and HestiaCP contact name."],
 releaseHistory:["Установленная и доступная версии вверху окна, ниже — история релизов GitHub. При совпадении версий кнопка обновления скрыта.", "Терезенің жоғарғы жағында орнатылған және қолжетімді нұсқалар, төменде GitHub шығарылымдары көрсетіледі.", "Installed and available versions appear above the GitHub release history. The update button is hidden when versions match."],
 targetVersion:["Обновление до", "Жаңартылатын нұсқа", "Update to"],

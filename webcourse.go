@@ -14,6 +14,9 @@ type courseState struct {
 	Completed int
 	Score     int
 	Passed    string
+	Best      int
+	BestDate  string
+	Attempt   int
 }
 type courseReply struct {
 	courseState
@@ -53,6 +56,11 @@ func course(w http.ResponseWriter, r *http.Request, actor string, demo bool) {
 		fail(500)
 		return
 	}
+	// Keep certificates earned with the first edition.
+	if out.Passed != "" && out.BestDate == "" {
+		out.Best = out.Score
+		out.BestDate = out.Passed
+	}
 	if r.Method == "GET" {
 		answer(w, out)
 		return
@@ -60,16 +68,31 @@ func course(w http.ResponseWriter, r *http.Request, actor string, demo bool) {
 	var req struct {
 		Lesson  int
 		Answers string
+		Restart bool
+		Attempt int
 	}
 	if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&req) != nil {
 		fail(400)
 		return
 	}
-	const key = "0101010101"
+	if req.Attempt != out.Attempt {
+		fail(409)
+		return
+	}
+	const key = "1201202101"
 	switch {
+	case req.Restart:
+		if out.Completed != len(key) || req.Lesson != 0 || req.Answers != "" {
+			fail(400)
+			return
+		}
+		out.Attempt++
+		out.Completed = 0
+		out.Score = 0
+		out.Passed = ""
 	case req.Lesson > 0 && req.Lesson <= len(key) && req.Lesson <= out.Completed+1 && req.Answers == "":
 		out.Completed = max(out.Completed, req.Lesson)
-	case req.Lesson == 0 && out.Completed == len(key) && len(req.Answers) == len(key) && strings.Trim(req.Answers, "01") == "":
+	case req.Lesson == 0 && out.Completed == len(key) && len(req.Answers) == len(key) && strings.Trim(req.Answers, "012") == "":
 		if out.Passed != "" {
 			fail(409)
 			return
@@ -84,6 +107,10 @@ func course(w http.ResponseWriter, r *http.Request, actor string, demo bool) {
 		}
 		if out.Score >= 8 {
 			out.Passed = time.Now().UTC().Format("2006-01-02")
+			if out.Score > out.Best {
+				out.Best = out.Score
+				out.BestDate = out.Passed
+			}
 		}
 	default:
 		fail(400)
