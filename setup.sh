@@ -14,6 +14,8 @@ case ${1:-install} in
     python3 -I /opt/cleverdrop/repair.py repair || result=1
     python3 -I /opt/cleverdrop/panel_tls.py repair || result=1
     if (( result )); then exit 1; fi
+    systemctl enable --now cleverdrop-renewal.timer
+    python3 -I /opt/cleverdrop/panel_tls.py monitor || result=1
     exec 9>&-
     exec /usr/local/bin/cleverdrop doctor ;;
   doctor)
@@ -23,7 +25,8 @@ case ${1:-install} in
       python3 -I /opt/cleverdrop/sessions.py status || failures=$((failures+1))
     fi
     if [[ -f /opt/cleverdrop/panel_tls.py ]]; then
-      python3 -I /opt/cleverdrop/panel_tls.py check || failures=$((failures+1))
+      systemctl is-active --quiet cleverdrop-renewal.timer || failures=$((failures+1))
+      python3 -I /opt/cleverdrop/panel_tls.py audit || failures=$((failures+1))
     fi
     if [[ -f /opt/cleverdrop/repair.py ]]; then
       python3 -I /opt/cleverdrop/repair.py doctor || failures=$((failures+1))

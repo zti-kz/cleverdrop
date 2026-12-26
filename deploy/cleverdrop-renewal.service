@@ -1,0 +1,9 @@
+[Unit]
+Description=CleverDrop HestiaCP certificate renewal and expiry check
+After=network-online.target hestia.service
+ConditionPathExists=/etc/cleverdrop/server
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flock -n -E 0 /run/cleverdrop-install.lock /usr/bin/python3 -I /opt/cleverdrop/panel_tls.py monitor
+TimeoutStartSec=16min

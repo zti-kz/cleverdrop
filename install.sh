@@ -101,6 +101,7 @@ install -m 640 -o root -g hestiaweb "$tmp/index.php" "$H/web/cleverdrop/index.ph
 install -m 755 "$tmp/cleverdrop" /opt/cleverdrop/cleverdrop
 install -m 644 deploy/cleverdrop.*tpl "$H/data/templates/web/nginx/"
 install -m 644 deploy/sessions.py /opt/cleverdrop/sessions.py
+install -m 644 deploy/cleverdrop-renewal.timer /etc/systemd/system/
 install -m 644 deploy/cleverdrop-sessions.timer /etc/systemd/system/
 install -m 644 deploy/*.service /etc/systemd/system/
 systemctl daemon-reload
@@ -146,6 +147,8 @@ install -m 644 deploy/ssh_check.py /opt/cleverdrop/ssh_check.py
 install -m 755 setup.sh /usr/local/bin/cleverdrop
 install -m 644 VERSION /opt/cleverdrop/VERSION
 bash deploy/enable-panel.sh "$host" "$admin"
+systemctl enable --now cleverdrop-renewal.timer
+python3 -I /opt/cleverdrop/panel_tls.py monitor || echo 'WARNING: Check HestiaCP certificate renewal with cleverdrop doctor.' >&2
 case "$sessions" in
   y|Y|yes|Yes|да|Да) python3 -I /opt/cleverdrop/sessions.py enable || echo 'Session timer not enabled' >&2 ;;
 esac

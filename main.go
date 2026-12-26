@@ -223,11 +223,16 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		if !s.demo && actor == user && actor == os.Getenv("CD_ADMIN") && len(users) > 0 && os.Getenv("CD_PANEL") != "" {
 			c.PanelManage = "https://" + os.Getenv("CD_PANEL") + "/cleverdrop-admin/index.php"
 		}
+		var renewal *renewalReport
+		if c.PanelManage != "" {
+			renewal = readRenewal()
+		}
 		c.SwitchFiles = actor != user
 		answer(w, struct {
 			catalog
 			ContactName string
-		}{c, contact})
+			Renewal     *renewalReport `json:",omitempty"`
+		}{c, contact, renewal})
 		return
 	}
 	name := q.Get("site")
@@ -482,6 +487,24 @@ func frontend(api http.Handler, host string) http.Handler {
 		mux.ServeHTTP(w, r)
 	})
 }
+
+type renewalReport struct {
+	Host, Level, Issue string
+	Checked, Expires   int64
+}
+
+func readRenewal() *renewalReport {
+	var report renewalReport
+	data, err := os.ReadFile(filepath.Join(stateDir, "panel-renewal.json"))
+	if err != nil || json.Unmarshal(data, &report) != nil || report.Host != strings.Split(os.Getenv("CD_PANEL"), ":")[0] || time.Since(time.Unix(report.Checked, 0)) > 3*time.Hour {
+		return &renewalReport{Issue: "stale"}
+	}
+	if report.Level == "" && (report.Issue == "" || report.Issue == "external") {
+		return nil
+	}
+	return &report
+}
+
 func main() {
 	if len(os.Args) >= 4 && os.Args[1] == "worker" {
 		if err := work(os.Args[2], os.Args[3]); err != nil {

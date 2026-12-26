@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s)
 const strings={
+renewalRelease:["Автопродление HTTPS панели и предупреждение за 14 дней.","Панель сертификатын автоматты жаңарту және 14 күн бұрын ескерту.","Panel certificate renewal with a 14-day warning."],
 sessionMaintenance:["Контроль inode и свободного места, ежедневная очистка старых PHP-сессий по выбору администратора.","Inode пен бос орынды бақылау, әкімші таңдауы бойынша ескі PHP сессияларын күнделікті тазалау.","Disk and inode monitoring with optional daily cleanup of old PHP sessions."],
 panelTLS:["Установка сертификата домена для панели HestiaCP с проверкой и восстановлением прежних файлов при ошибке.","HestiaCP панеліне домен сертификатын орнату, тексеру және қате болса бұрынғы файлдарды қайтару.","Install and verify the HestiaCP hostname certificate with rollback on failure."],
 universalInstall:["Автовыбор администратора, проверка зависимостей и ремонт служб CleverDrop и совместимых модулей PHP.","Әкімшіні автоматты таңдау, тәуелділіктерді тексеру, CleverDrop қызметтері мен үйлесімді PHP модульдерін жөндеу.","Automatic administrator selection, dependency checks and repair for CleverDrop services and compatible PHP modules."],
@@ -539,6 +540,20 @@ async function sites(preferred,target=$('#owner').value){
  else $('#adminUpdate').removeAttribute('href')
  document.body.classList.remove('signed-out');$('#welcome').hidden=true;$('#dashboard').hidden=false
  $('#logout').hidden=c.Demo
+ const notice=$('#tlsNotice'), report=c.Renewal
+ notice.hidden=!report
+ notice.textContent=''
+ if(report){
+   const language=$('#lang').selectedIndex
+   const label=(...values)=>values[language]
+   const msg=report.Level==='expired'?label('Сертификат истёк','Сертификат мерзімі аяқталды','Certificate expired'):
+     report.Level==='unavailable'?label('Не удалось проверить сертификат','Сертификатты тексеру мүмкін болмады','Certificate check failed'):
+     report.Level?label('Сертификат истекает','Сертификат мерзімі аяқталады','Certificate expires'):
+     report.Issue==='stale'?label('Нет свежей проверки HTTPS','HTTPS тексерісі ескірген','HTTPS check overdue'):
+     label('Проверьте автопродление','Автоматты жаңартуды тексеріңіз','Check automatic renewal')
+   const date=report.Expires?new Date(report.Expires*1000).toLocaleString(document.documentElement.lang):''
+   notice.textContent=['HestiaCP · HTTPS',report.Host,msg,date,label('Проверьте DNS и Let’s Encrypt','DNS және Let’s Encrypt тексеріңіз','Check DNS and Let’s Encrypt'),'cleverdrop doctor'].filter(Boolean).join(' · ')
+ }
  const files=$('#files')
  files.hidden=c.Demo||!c.Sites.length
  files.title=(c.SwitchFiles?t('switchPanel'):t('manager'))+' · '+c.User
