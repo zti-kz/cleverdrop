@@ -246,8 +246,41 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 	var backup *os.File
 	var e error
 	dbZIP := q.Get("dbzip") == "yes"
-	if dbZIP && (p.DB == "" || q.Get("version") != "" || (mode != "export" && mode != "check" && mode != "publish") || (mode == "publish" && (q.Get("scope") != "database" || q.Get("sql") != "yes"))) {
+	if dbZIP && (p.DB == "" || (q.Get("version") != "" && mode != "export") || (mode != "export" && mode != "check" && mode != "publish" && mode != "state" && mode != "checkpoint") || (mode == "publish" && (q.Get("scope") != "database" || q.Get("sql") != "yes"))) {
 		fail(412)
+		return
+	}
+	dbBackups := filepath.Join(p.dir(), "database-backups")
+	if dbZIP && mode == "state" {
+		versions, err := historyAt(dbBackups)
+		if err != nil {
+			fail(500)
+			return
+		}
+		versions = slices.DeleteFunc(versions, func(v version) bool { return v.DB != p.DB })
+		answer(w, versions)
+		return
+	}
+	if dbZIP && mode == "export" && q.Get("version") != "" {
+		versions, err := historyAt(dbBackups)
+		if err != nil {
+			fail(500)
+			return
+		}
+		id := q.Get("version")
+		if !slices.ContainsFunc(versions, func(v version) bool { return v.ID == id && v.DB == p.DB }) {
+			fail(404)
+			return
+		}
+		file, err := os.Open(filepath.Join(dbBackups, id+".zip"))
+		if err != nil {
+			fail(404)
+			return
+		}
+		defer file.Close()
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Disposition", "attachment; filename="+p.Domain+"-database.zip")
+		io.Copy(w, file)
 		return
 	}
 	merge := !dbZIP && q.Get("merge") == "yes" && q.Get("version") == "" && (mode == "check" || mode == "publish")
@@ -264,7 +297,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		baseline = probeSite(p, "", invalid)
 	}
 	var old manifest
-	if mode == "export" && dbZIP {
+	if dbZIP && (mode == "export" || mode == "checkpoint") {
 		stage("dumping")
 		e = exportDBZip(backup, p)
 		if e != nil && !errors.Is(e, tooBig) {
@@ -330,7 +363,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		answer(w, map[string]any{"rev": rev, "db": p.DB, "history": hist, "files": len(old.Hashes), "overview": overview(old.Hashes), "bytes": old.Size})
 		return
 	}
-	if r.Method != "POST" || q.Get("rev") != rev && !(dbZIP && mode == "check" && q.Get("rev") == "") {
+	if r.Method != "POST" || q.Get("rev") != rev && !(dbZIP && (mode == "check" || mode == "checkpoint") && q.Get("rev") == "") {
 		fail(409)
 		return
 	}
@@ -342,6 +375,29 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			return
 		}
 		id := time.Now().UTC().Format("20060102T150405.000000000") + "-" + p.DB
+		if dbZIP {
+			if q.Get("db") != p.DB {
+				fail(409)
+				return
+			}
+			if os.MkdirAll(dbBackups, 0700) != nil || backup.Sync() != nil {
+				fail(507)
+				return
+			}
+			target := filepath.Join(dbBackups, id)
+			if os.WriteFile(target+".label", []byte(name), 0600) != nil {
+				fail(507)
+				return
+			}
+			if os.Rename(backup.Name(), target+".zip") != nil {
+				os.Remove(target + ".label")
+				fail(507)
+				return
+			}
+			pruneDatabaseBackups(dbBackups)
+			answer(w, true)
+			return
+		}
 		if backup.Sync() != nil || p.store(id+".label", []byte(name)) != nil || os.Rename(backup.Name(), filepath.Join(p.dir(), id+".zip")) != nil {
 			os.Remove(filepath.Join(p.dir(), id+".label"))
 			fail(507)
@@ -472,6 +528,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			return
 		}
 		if dbZIP {
+			pruneDatabaseBackups(dbBackups)
 			if e = deployDatabase(p.DB, sql, func() error { return nil }); e != nil {
 				log.Printf("database deploy %s %T", p.Domain, e)
 				fail(424)
@@ -526,6 +583,17 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		log.Print("published ", p.User, " ", p.Domain, " sql=", withDB)
 	}
 	answer(w, map[string]any{"rev": rev, "summary": summary, "fileDetails": fileSummary(diff, old, next, ranges), "diff": diff, "digest": digest, "sql": len(sql) > 0, "database": database, "review": info, "lint": lint, "health": health})
+}
+
+func pruneDatabaseBackups(dir string) {
+	versions, err := historyAt(dir)
+	if err != nil || len(versions) <= 5 {
+		return
+	}
+	for _, v := range versions[5:] {
+		os.Remove(filepath.Join(dir, v.ID+".zip"))
+		os.Remove(filepath.Join(dir, v.ID+".label"))
+	}
 }
 
 func (p project) prune(hist []version) {

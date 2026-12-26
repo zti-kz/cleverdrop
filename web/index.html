@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg?v=9"><link rel="stylesheet" href="/style.css?v=119"><link rel="stylesheet" href="/course.css?v=3"></head>
+<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg?v=9"><link rel="stylesheet" href="/style.css?v=120"><link rel="stylesheet" href="/course.css?v=3"></head>
 <body><header><nav>
 <div class="brand"><img src="/logo.svg?v=9" width="34" height="34" alt="CleverDrop"><span aria-hidden="true">CleverDrop</span></div><span id="user"></span>
 <div class="tools"><button id="returnAdmin" hidden type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l5 4 4-7 4 7 5-4-2 10H5zM6 20h12"/><circle cx="3" cy="6" r="1"/><circle cx="12" cy="3" r="1"/><circle cx="21" cy="6" r="1"/></svg></button><button id="files" class="primary" hidden data-i="manager"></button><button id="study" hidden></button><button id="maintenanceOpen" hidden data-i="maintenanceTitle"></button><button id="updates" aria-haspopup="dialog" aria-controls="releases"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6m3-4v5l3 2"/></svg></button><select id="lang" aria-label="Language"><option>RU</option><option>KK</option><option>EN</option></select>
@@ -38,7 +38,9 @@
 <h3><span data-i="releaseList"></span> <span id="releaseCount"></span></h3>
 <div id="githubHistory" hidden></div>
 <div id="localHistory">
-<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.1.9" target="_blank" rel="noopener">v1.1.9</a> · <span data-i="installed"></span>
+<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.1.10" target="_blank" rel="noopener">v1.1.10</a> · <span data-i="installed"></span>
+<p data-i="dbVersions"></p></article>
+<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.1.9" target="_blank" rel="noopener">v1.1.9</a>
 <p data-i="independentDBRelease"></p></article>
 <article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.1.8" target="_blank" rel="noopener">v1.1.8</a>
 <p data-i="sqlRelease"></p></article>
@@ -188,19 +190,14 @@
 <p id="emptySites" hidden data-i="emptySites"></p>
 <section id="selectors">
 <label id="siteBox"><span data-i="site"></span><select id="site"></select></label>
-<label id="dbBox"><span><span data-i="db"></span><small id="sqlSize"></small></span><select id="db"></select></label>
+<label id="dbBox"><span data-i="db"></span><select id="db"></select></label>
 </section>
 </div>
 
 <div hidden id="project">
 <div id="dbManagement" hidden>
 <div class="shortcuts" id="dbEmpty" hidden><button id="createLinked" data-i="newDB"></button><small data-i="dbUse"></small></div>
-<div class="shortcuts" hidden id="databaseActions">
-<button id="downloadDatabase" data-i="downloadDatabase"></button>
-<button id="importDatabase" data-i="importDatabase"></button>
-<input type="file" id="databaseArchive" accept=".zip,application/zip" hidden>
-<small id="dbArchiveHint" data-i="dbArchiveHint"></small></div></div>
-<p id="dbConflict" class="warning" hidden></p>
+</div>
 <div id="walk" hidden aria-live="polite"><strong id="stepNo"></strong><p id="stepText"></p><button id="continueGuide" data-i="nextStep"></button> <button id="skipGuide" data-i="closeDialog"></button></div>
 <div id="overview">
 <span id="facts"></span>
@@ -220,7 +217,11 @@
 <section id="downloadCard">
 <h2><b>1</b><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></svg><span data-i="download"></span></h2>
 <p id="info"></p>
+<p id="dbConflict" class="warning" role="status" hidden></p>
 <button class="primary" id="export" data-i="export"></button>
+<button id="saveDBPoint" data-i="saveDBPoint" hidden></button>
+<details id="dbVersions" hidden><summary data-i="dbVersions"></summary><div id="dbVersionList"></div></details>
+<button id="downloadDatabase" data-i="downloadDatabase" hidden></button>
 </section>
 <section id="ai">
 <h2><b>2</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3Q11 12 20 13Q11 14 10 23Q9 14 1 13Q9 12 10 3ZM19 1V7M16 4H22"/></svg><span data-i="ai"></span></h2>
@@ -232,6 +233,9 @@
 <section id="drop">
 <h2><b>3</b><svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></svg><span data-i="upload"></span></h2>
 <p data-i="drop"></p>
+<button id="importDatabase" data-i="importDatabase" hidden></button>
+<input type="file" id="databaseArchive" accept=".zip,application/zip" hidden>
+<p id="dbArchiveHint" data-i="dbArchiveHint" hidden></p>
 <button id="choose" data-i="zip"></button><input id="file" type="file" accept=".zip,application/zip" hidden>
 </section></div>
 <p id="warn" data-i="archiveSafety"></p>
@@ -261,4 +265,4 @@
 <progress aria-labelledby="message" id="meter" max="100" hidden></progress>
 </aside>
 <footer><a href="https://hoster.zti.kz/cleverdrop.html" target="_blank" rel="noopener noreferrer">Institute of Intellectual Technologies</a></footer>
-<script src="/app.js?v=119"></script><script src="/course-data.js?v=3"></script><script src="/course.js?v=3"></script></body></html>
+<script src="/app.js?v=120"></script><script src="/course-data.js?v=3"></script><script src="/course.js?v=3"></script></body></html>

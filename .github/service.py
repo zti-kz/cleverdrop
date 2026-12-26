@@ -197,6 +197,11 @@ print("Live merge, site identity, named checkpoint and restore OK")
 blocked=index.parent/'legacy:name.html'
 blocked.write_text('legacy')
 call('state'+q,code=422)
+call('checkpoint'+q+'&dbzip=yes&db=cdstudent_db',b'Before import')
+saved=call('state'+q+'&dbzip=yes')
+assert saved[0]['Label']=='Before import',saved
+with zipfile.ZipFile(io.BytesIO(call('export'+q+'&dbzip=yes&version='+saved[0]['ID']))) as version:
+    assert 'database.sql' in version.namelist()
 db_archive=call('export'+q+'&dbzip=yes')
 with zipfile.ZipFile(io.BytesIO(db_archive)) as only:
     assert set(only.namelist())=={'PROJECT.md','database.sql'}

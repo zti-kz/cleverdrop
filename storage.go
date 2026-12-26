@@ -126,7 +126,11 @@ func (p project) store(n string, b []byte) error {
 	return os.Rename(file.Name(), filepath.Join(p.dir(), n))
 }
 func (p project) history() ([]version, error) {
-	all, e := os.ReadDir(p.dir())
+	return historyAt(p.dir())
+}
+
+func historyAt(dir string) ([]version, error) {
+	all, e := os.ReadDir(dir)
 	if e != nil && !os.IsNotExist(e) {
 		return nil, e
 	}
@@ -144,7 +148,7 @@ func (p project) history() ([]version, error) {
 		if e != nil {
 			continue
 		}
-		label, _ := os.ReadFile(filepath.Join(p.dir(), id+".label"))
+		label, _ := os.ReadFile(filepath.Join(dir, id+".label"))
 		v = append(v, version{id, ts.Format(time.RFC3339), db, string(label)})
 	}
 	slices.Reverse(v)

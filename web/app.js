@@ -82,6 +82,8 @@ ownerLabel:["Пользователь", "Пайдаланушы", "User"],
 
 releaseDialogs:['Подсветка шагов, встроенные окна и редактируемое имя версии по домену, дате и времени.','Қадамдарды бөлектеу, кірістірілген терезелер және домен, күн мен уақыттан құралатын нұсқа атауы.','Highlighted steps, in-app dialogs and editable names based on the domain, date and time.'],
 versionName:['Название версии','Нұсқа атауы','Version name'],
+saveDBPoint:['Сохранить версию базы','Дерекқор нұсқасын сақтау','Save database version'],
+dbVersions:['Версии базы','Дерекқор нұсқалары','Database versions'],
 independentDBRelease:['Импорт базы работает независимо от файлов сайта.','Дерекқор импорты сайт файлдарына тәуелсіз.','Database import works independently of site files.'],
 projectUnavailable:['Общий ZIP сайта недоступен.','Сайттың толық ZIP архиві қолжетімсіз.','The full site ZIP is unavailable.'],
 exportWithDB:['Скачать сайт и базу · ZIP','Сайт пен дерекқорды жүктеу · ZIP','Download site and database · ZIP'],
@@ -762,13 +764,12 @@ async function load(){
  $('#choose').hidden=$('#export').hidden=$('#importDatabase').hidden=$('#dbArchiveHint').hidden=true
  $('#choose').disabled=true
  $('#dbManagement').hidden=true
- $('#databaseActions').hidden=true
+ $('#downloadDatabase').hidden=$('#dbVersions').hidden=$('#saveDBPoint').hidden=true
  $('#dbBox').hidden=false
  $('#export').disabled=true
  $('#savePoint').hidden=true
  $('#dbConflict').hidden=true
  $('#db').selectedIndex=-1
- $('#sqlSize').textContent=''
  try{metadata=$('#files').hidden?await api('metadata'):await api('identify',{},'')}
  catch(e){
    if(e.message==='412'){
@@ -789,11 +790,11 @@ async function load(){
  }
  $('#db').value=meta.db||''
  $('#dbManagement').hidden=$('#files').hidden
- $('#databaseActions').hidden=!meta.db
+ $('#downloadDatabase').hidden=$('#saveDBPoint').hidden=!meta.db||$('#files').hidden
+ if(!$('#saveDBPoint').hidden)await databaseVersions()
  $('#dbEmpty').hidden=!!meta.db
- $('#importDatabase').hidden=$('#dbArchiveHint').hidden=!meta.db||!!meta.conflict
- $('#importDatabase').disabled=!meta.db||!!meta.conflict
- $('#sqlSize').textContent=meta.sqlMiB?' · SQL ≤ '+meta.sqlMiB+' MiB':''
+ $('#importDatabase').hidden=$('#dbArchiveHint').hidden=!meta.db||$('#files').hidden||!!meta.conflict
+ $('#importDatabase').disabled=!meta.db||$('#files').hidden||!!meta.conflict
  $('#dbConflict').hidden=!meta.conflict
  $('#dbConflict').textContent=t('conflictDB')+' · '+meta.conflict
  $('#info').textContent=t('files')+'\n'+dbLabel(meta.db)
@@ -806,7 +807,7 @@ async function load(){
  }
  $('#choose').hidden=$('#export').hidden=false
  $('#export').textContent=t(meta.db?'exportWithDB':'export')
- $('#importDatabase').hidden=$('#dbArchiveHint').hidden=!!meta.conflict
+ $('#importDatabase').hidden=$('#dbArchiveHint').hidden=!meta.db||$('#files').hidden||!!meta.conflict
  $('#export').disabled=false
  $('#importDatabase').disabled=!!meta.conflict
  $('#choose').disabled=false
@@ -869,6 +870,27 @@ $('#continueGuide').onclick=()=>{guideStep++;guideText()}
 $('#skipGuide').onclick=()=>{
  clearGuide();$('#walk').hidden=true;$('#overview').before($('#walk'))
 }
+async function databaseVersions(){
+ const records=await api('state',{dbzip:'yes'})
+ const list=$('#dbVersionList')
+ list.replaceChildren()
+ for(const record of records){
+   const link=document.createElement('a')
+   link.href=url('export',{dbzip:'yes',version:record.ID})
+   link.textContent=record.Label||new Date(record.Date).toLocaleString(document.documentElement.lang)
+   const row=document.createElement('div')
+   row.append(link);list.append(row)
+ }
+ $('#dbVersions').hidden=!records.length
+}
+$('#saveDBPoint').onclick=()=>run(async()=>{
+ const label=await ask('saveDBPoint',t('pointName'),suggestedName($('#site').value))
+ if(!label)return
+ await api('checkpoint',{dbzip:'yes',db:metadata.db},label)
+ await databaseVersions()
+ $('#dbVersions').open=true
+ message(t('done'))
+})
 $('#savePoint').onclick=()=>run(async()=>{
  const label=await ask('savePoint',t('pointName'),suggestedName($('#site').value))
  if(!label)return
