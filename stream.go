@@ -203,6 +203,25 @@ func (p project) capture(archive *os.File, stage func(string), compare bool) (ma
 	m.originalSQL = sql
 	return m, e
 }
+func exportDBZip(out io.Writer, p project) error {
+	z := zip.NewWriter(out)
+	entry, err := z.Create(note)
+	if err != nil {
+		return err
+	}
+	if _, err = io.WriteString(entry, "CleverDrop-Site: "+p.Domain+"\n"); err != nil {
+		return err
+	}
+	entry, err = z.Create(dumpName)
+	if err != nil {
+		return err
+	}
+	if err = writeDump(p.DB, entry); err != nil {
+		return err
+	}
+	return z.Close()
+}
+
 func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stage func(string)) {
 	q := r.URL.Query()
 	fail := func(code int) { http.Error(w, http.StatusText(code), code) }
@@ -223,7 +242,12 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 	}
 	var backup *os.File
 	var e error
-	merge := q.Get("merge") == "yes" && q.Get("version") == "" && (mode == "check" || mode == "publish")
+	dbZIP := q.Get("dbzip") == "yes"
+	if dbZIP && (p.DB == "" || q.Get("version") != "" || (mode != "export" && mode != "check" && mode != "publish") || (mode == "publish" && (q.Get("scope") != "database" || q.Get("sql") != "yes"))) {
+		fail(412)
+		return
+	}
+	merge := !dbZIP && q.Get("merge") == "yes" && q.Get("version") == "" && (mode == "check" || mode == "publish")
 	if mode == "publish" || mode == "export" || mode == "checkpoint" || merge {
 		backup, e = os.CreateTemp(p.dir(), ".snapshot-")
 		if e != nil {
@@ -236,7 +260,16 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 	if mode == "publish" && q.Get("version") == "" {
 		baseline = probeSite(p, "", invalid)
 	}
-	old, e := p.capture(backup, stage, mode == "check")
+	var old manifest
+	if mode == "export" && dbZIP {
+		stage("dumping")
+		e = exportDBZip(backup, p)
+		if e != nil && !errors.Is(e, tooBig) {
+			e = dbError
+		}
+	} else {
+		old, e = p.capture(backup, stage, mode == "check")
+	}
 	if e != nil {
 		report(e)
 		return
@@ -314,7 +347,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			return
 		}
 	}
-	next, sql, e := inspect(file, q.Get("version") == "" && !merge, "")
+	next, sql, e := inspect(file, q.Get("version") == "" && !merge && !dbZIP, "")
 	var summary string
 	if e == nil && q.Get("version") == "" {
 		summary, e = projectNotes(file, p.Domain)
@@ -340,6 +373,14 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			fail(400)
 		}
 		return
+	}
+	if dbZIP {
+		if len(sql) == 0 {
+			fail(412)
+			return
+		}
+		next.Hashes = databaseOnly(old.Hashes, next.Hashes)
+		next.Size = int64(len(sql))
 	}
 	info := reviewInfo(next.Hashes, next.Size, next.Prefix)
 	var database *dumpReview

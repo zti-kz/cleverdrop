@@ -191,6 +191,14 @@
 </div>
 
 <div hidden id="project">
+<div id="dbManagement" hidden>
+<div class="shortcuts" id="dbEmpty" hidden><button id="createLinked" data-i="newDB"></button><small data-i="dbUse"></small></div>
+<div class="shortcuts" hidden id="databaseActions">
+<button id="disconnectDB" data-i="disconnectDB"></button>
+<button id="downloadDatabase" data-i="downloadDatabase"></button>
+<button id="importDatabase" data-i="importDatabase"></button>
+<input type="file" id="databaseArchive" accept=".zip,application/zip" hidden>
+<small data-i="dbArchiveHint"></small></div></div>
 <p id="dbConflict" class="warning" hidden></p>
 <div id="walk" hidden aria-live="polite"><strong id="stepNo"></strong><p id="stepText"></p><button id="continueGuide" data-i="nextStep"></button> <button id="skipGuide" data-i="closeDialog"></button></div>
 <div id="overview">

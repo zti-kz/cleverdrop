@@ -83,7 +83,11 @@ ownerLabel:["Пользователь", "Пайдаланушы", "User"],
 releaseDialogs:['Подсветка шагов, встроенные окна и редактируемое имя версии по домену, дате и времени.','Қадамдарды бөлектеу, кірістірілген терезелер және домен, күн мен уақыттан құралатын нұсқа атауы.','Highlighted steps, in-app dialogs and editable names based on the domain, date and time.'],
 versionName:['Название версии','Нұсқа атауы','Version name'],
 dbFallback:['Выберите другую базу или «Без базы» вверху страницы.','Жоғарыдан басқа дерекқорды немесе «Дерекқорсыз» таңдаңыз.','Choose another database or “No database” at the top.'],
-sqlRelease:['Настройка лимита SQL и выбор базы рядом с сайтом.','SQL шегі және сайттың дерекқорын таңдау.','Configurable SQL limits and manual database selection.'],
+disconnectDB:['Отвязать базу','Байланысты үзу','Unlink database'],
+downloadDatabase:['Скачать базу · ZIP','Дерекқорды жүктеп алу · ZIP','Download database · ZIP'],
+importDatabase:['Импортировать базу','Дерекқорды импорттау','Import database'],
+dbArchiveHint:['В ZIP нужен database.sql. Файлы сайта останутся без изменений.','ZIP ішінде database.sql болуы керек. Сайт файлдары өзгермейді.','ZIP must contain database.sql. Site files stay unchanged.'],
+sqlRelease:['Выбор и привязка базы, отдельный ZIP для импорта и экспорта SQL, настройка лимита.','SQL шегі және сайттың дерекқорын таңдау.','Configurable SQL limits and manual database selection.'],
 dbUse:['Выбор влияет на архивы и публикацию в CleverDrop. Настройки подключения сайта сохранятся.','Таңдау архив пен жариялауға әсер етеді. Сайт баптаулары өзгермейді.','This affects backups and publishing in CleverDrop. Site connection settings stay unchanged.'],
 changeDbChoice:['Изменить выбор базы','Дерекқор таңдауын өзгерту','Change database selection'],
 checkInput:['Проверьте поле','Өрісті тексеріңіз','Check this field'],
@@ -335,7 +339,7 @@ function progress(stage,percent){
  message(t('please')+'\n'+t(stage)+(percent==null?'':' · '+percent+'%'),false,true)
  if(percent!=null)$('#meter').value=percent
 }
-async function archive(){
+async function archive(databaseOnly=false){
  const headers={'X-CD-Job':crypto.randomUUID()}
  let polling=true,timer
  progress('preparing')
@@ -349,7 +353,7 @@ async function archive(){
  }
  timer=setTimeout(poll,350)
  let response
- try{response=await fetch(url('export'),{headers})}
+ try{response=await fetch(url('export',databaseOnly?{dbzip:'yes'}:{}),{headers})}
  finally{polling=false;clearTimeout(timer)}
  if(!response.ok)throw Error(String(response.status))
  const total=Number(response.headers.get('Content-Length'))
@@ -754,6 +758,8 @@ async function load(){
  $('#versions').replaceChildren()
  $('#info').textContent=t('files')
  $('#choose').disabled=true
+ $('#dbManagement').hidden=true
+ $('#databaseActions').hidden=true
  $('#dbBox').hidden=false
  $('#export').disabled=true
  $('#savePoint').hidden=true
@@ -779,6 +785,10 @@ async function load(){
   }
  }
  $('#db').value=meta.db||''
+ $('#dbManagement').hidden=$('#files').hidden
+ $('#databaseActions').hidden=!meta.db
+ $('#dbEmpty').hidden=!!meta.db
+ $('#importDatabase').disabled=true
  $('#sqlSize').textContent=meta.sqlMiB?' · SQL ≤ '+meta.sqlMiB+' MiB':''
  $('#dbConflict').hidden=!meta.conflict
  $('#dbConflict').textContent=t('conflictDB')+' · '+meta.conflict
@@ -792,6 +802,7 @@ async function load(){
    throw e
  }
  $('#export').disabled=false
+ $('#importDatabase').disabled=!!meta.conflict
  $('#choose').disabled=false
  $('#savePoint').hidden=$('#files').hidden
  if(!localStorage.cdIntro && !accountNames.length)startGuide()
@@ -859,7 +870,7 @@ $('#savePoint').onclick=()=>run(async()=>{
  await api('checkpoint',{rev:current.rev},label)
  await load();$('#changes').open=true;message(t('done'))
 })
-function params(){return {merge:pending.id?'no':$('#strategy').value,rev:current.rev,version:pending.id||'',sql:'no'}}
+function params(){return {dbzip:pending.dbzip?'yes':'no',merge:pending.id||pending.dbzip?'no':$('#strategy').value,rev:current.rev,version:pending.id||'',sql:'no'}}
 function checklist(r,restoring=false,conflict=''){
  const box=$('#checklist'),tech=$('#techBody')
  box.replaceChildren();tech.replaceChildren()
@@ -935,7 +946,7 @@ $('#copyError').onclick=async()=>{
 }
 async function check(data){
  if(!current)throw Error('409')
- if(data){reset();pending=data;$('#strategy').value='yes';$('#strategyBox').hidden=!!data.id}
+ if(data){reset();pending=data;$('#strategy').value='yes';$('#strategyBox').hidden=!!data.id||!!data.dbzip}
  digest=null
  $('#publish').disabled=true
  const r=await api('check',params(),pending.file||'')
@@ -958,7 +969,7 @@ async function check(data){
  $('#tech').hidden=!$('#techBody').childElementCount&&!visibleLines.length
  const reviewLines=r.fileDetails?.length?[t('detailsLimit'),...r.fileDetails,...['~','+','−'].flatMap(op=>visibleLines.filter(line=>line[0]===op)).slice(r.fileDetails.length)]:visibleLines
  $('#review pre').textContent=t('changesList')+'\n'+reviewLines.join('\n')
- const files=visibleLines.length>0&&!r.lint?.Failed?.length
+ const files=!pending.dbzip&&visibleLines.length>0&&!r.lint?.Failed?.length
  const db=!!digest.database&&!metadata.conflict
  const actions=[['publish',files,'restoreFiles','filesOnly'],['publishDB',db,'restoreDB','databaseOnly'],['publishBoth',db&&files&&digest.both,'restoreBoth','both']]
  for(const [id,show,historyLabel,zipLabel] of actions){
@@ -1097,7 +1108,7 @@ function preferences(){
   if(current?.db)mark(dbLabel(current.db),!metadata.conflict)
   $('#ipInfo').textContent=(r.IP?'IP · '+r.IP+'  ':'')+(!r.DNS?t('dnsHelp'):'')
   $('#certBtn').hidden=r.SSL||!r.DNS
-  $('#dbTools').hidden=!!current?.db
+  $('#dbTools').hidden=!!metadata.db
   $('#moreTools').open=false
   if(r.Health.Errors?.length)$('#ipInfo').textContent+=' · '+r.Health.Errors.join(', ')
   $('#preferences').showModal()
@@ -1112,7 +1123,8 @@ async function applySetting(action,opts={},detail=''){
 }
 $('#certBtn').onclick=()=>applySetting('cert',{force:true})
 $('#purge').onclick=()=>applySetting('cache')
-$('#addDB').onclick=()=>applySetting('newDB',{},' · '+t('bindHint'))
+$('#disconnectDB').onclick=()=>{if(!locked&&metadata.db){$('#db').value='';$('#db').onchange()}}
+$('#createLinked').onclick=$('#addDB').onclick=()=>applySetting('newDB',{},' · '+t('bindHint'))
 $('#task').onchange=()=>{$('#manualPrompt').hidden=true}
 function taskText(){
  const task=$('#task').value
@@ -1145,10 +1157,14 @@ $('#copyPrompt').onclick=()=>run(async()=>{
    setTimeout(()=>field.select(),0)
  }
 })
-$('#export').onclick=()=>run(async()=>{
- const blob=await archive()
+$('#importDatabase').onclick=()=>$('#databaseArchive').click()
+$('#databaseArchive').onchange=e=>{selectFile([...e.target.files],true);e.target.value=''}
+$('#export').onclick=()=>downloadArchive(false)
+$('#downloadDatabase').onclick=()=>downloadArchive(true)
+const downloadArchive=databaseOnly=>run(async()=>{
+ const blob=await archive(databaseOnly)
  const a=document.createElement('a')
- a.href=URL.createObjectURL(blob);a.download=$('#site').value+'.zip'
+ a.href=URL.createObjectURL(blob);a.download=$('#site').value+(databaseOnly?'-'+metadata.db:'')+'.zip'
  a.click();message(t('ready'));setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 })
 $('#cancel').onclick=reset
@@ -1173,12 +1189,12 @@ $('#publish').onclick=()=>publishScope('files')
 $('#publishDB').onclick=()=>publishScope('database')
 $('#publishBoth').onclick=()=>publishScope('both')
 $('#choose').onclick=()=>$('#file').click()
-function selectFile(files){
+function selectFile(files,dbzip=false){
  run(async()=>{
    reset()
    if(files.length!==1||!files[0].name.toLowerCase().endsWith('.zip'))throw Error('400')
    if(files[0].size>530*1048576)throw Error('413')
-   await check({file:files[0],name:files[0].name})
+   await check({file:files[0],name:files[0].name,dbzip})
  })
 }
 $('#file').onchange=e=>{selectFile([...e.target.files]);e.target.value=''}

@@ -263,3 +263,8 @@ body.busy #decision button{opacity:1}
 #maintWord{margin:8px 0 16px}
 #maintOutput{white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto;line-height:1.6}
 #maintStart.danger{background:#822e37;color:#fff}
+
+#dbManagement{margin:12px 0}
+#dbManagement small,#sqlSize{font-weight:400;color:#bbb}
+#dbManagement small{padding-inline:0}
+#dbManagement #disconnectDB{order:3;margin-left:auto}
