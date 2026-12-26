@@ -3,6 +3,15 @@ set -Eeuo pipefail
 fail(){ echo "$*" >&2; exit 1; }
 cfg=/etc/cleverdrop
 case ${1:-install} in
+  reinstall|reset|uninstall)
+    [[ $EUID == 0 && -s $cfg/server ]] || fail 'Run as root on an installed server'
+    if [[ $1 != reinstall ]]; then
+      echo "All CleverDrop history and course progress will be archived. Sites and databases stay unchanged."
+      if [[ $1 == uninstall ]]; then echo "Remove CleverDrop and restore the default domain proxy."; fi
+      read -rp "Type $1 to confirm: " confirm
+      [[ $confirm == "$1" ]] || fail 'Cancelled'
+    fi
+    exec python3 -I /opt/cleverdrop/maintenance.py "$1" ;;
   status) systemctl --no-pager status cleverdrop cleverdrop-agent; exit ;;
   logs) journalctl --no-pager -u cleverdrop -u cleverdrop-agent -n 80; exit ;;
   sessions) exec /usr/bin/python3 -I /opt/cleverdrop/sessions.py "${2:-status}" ;;
@@ -61,7 +70,7 @@ case ${1:-install} in
   version) cat /opt/cleverdrop/VERSION; exit ;;
   update) [[ -s $cfg/server ]] || fail 'CleverDrop configuration not found';;
   install|panel-install|panel-enable) ;;
-  *) fail 'Usage: cleverdrop [install|update|version|doctor|repair|sessions|status|logs|ssh-check|panel-enable DOMAIN]' ;;
+  *) fail 'Usage: cleverdrop [install|update|reinstall|reset|uninstall|version|doctor|repair|sessions|status|logs|ssh-check|panel-enable DOMAIN]' ;;
 esac
 [[ $EUID == 0 && -s /etc/hestiacp/hestia.conf ]] || fail 'Run as root on HestiaCP'
 bootstrap=()
@@ -80,6 +89,10 @@ repo=https://github.com/zti-kz/cleverdrop.git
 # Track published version tags, including beta releases.
 tag=$(git ls-remote --tags --refs "$repo" 'v*' | sed 's|.*refs/tags/||' |
   grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' | sort -V | tail -1)
+if [[ ${CD_REINSTALL:-} == 1 ]]; then
+  tag=$(cat /opt/cleverdrop/VERSION)
+  [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || fail 'Invalid installed version'
+fi
 [[ -n $tag ]] || fail 'No CleverDrop release found'
 if [[ -n ${CD_AUTO_TAG:-} ]]; then
   [[ $1 == update && $tag == "$CD_AUTO_TAG" ]] || fail 'Release changed, automatic update deferred'
@@ -104,7 +117,7 @@ elif [[ -e $cfg/server ]]; then
   host=$(sed -n 's/^CD_HOST=//p' "$cfg/server")
   [[ $host =~ ^[a-z0-9][a-z0-9.-]+\.[a-z0-9-]+$ ]] || fail 'Invalid installed domain'
   if [[ -s $cfg/admin ]]; then export CD_ADMIN="$(cat "$cfg/admin")"; fi
-  if [[ -s /opt/cleverdrop/VERSION && $(cat /opt/cleverdrop/VERSION) == "$tag" ]]; then
+  if [[ ${CD_REINSTALL:-} != 1 && -s /opt/cleverdrop/VERSION && $(cat /opt/cleverdrop/VERSION) == "$tag" ]]; then
     echo "Already installed: $tag"
     exit 0
   fi

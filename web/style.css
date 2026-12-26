@@ -257,3 +257,9 @@ body.busy #decision button{opacity:1}
 #tlsNotice{padding:14px 18px;background:#3b3022;border-left:3px solid #f6b34c;color:#ffdb9e;margin-bottom:18px;overflow-wrap:anywhere}
 
 #panelEvents{max-height:240px;overflow:auto;padding:10px;background:#222;font-size:13px}
+
+#maintenanceBox{width:min(520px,94vw)}
+#maintenanceBox select,#maintStart,#maintWord{width:100%}
+#maintWord{margin:8px 0 16px}
+#maintOutput{white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto;line-height:1.6}
+#maintStart.danger{background:#822e37;color:#fff}

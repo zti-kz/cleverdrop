@@ -28,6 +28,8 @@ sign = hmac.new(key, (cookies["__Host-cdstate"]+".cdstudent").encode(), hashlib.
 call("auth", b"", {"X-CD-User":"cdstudent","X-CD-Signature":sign.hexdigest()})
 assert call("sites")["Sites"] == ["lesson.test"]
 call("sites?owner=admin",code=403)
+call("maintenance",code=403)
+call("maintenance",b'{"action":"status"}',code=403)
 assert not call("sites")["Users"] and "SiteIndex" not in call("sites")
 assert not call("sites")["PanelManage"]
 def manage(site, action, code=200, **opts):
@@ -90,6 +92,19 @@ assert "cdstudent" in call("sites")["Users"]
 assert call("sites")["SiteIndex"]["cdstudent"]==["lesson.test"]
 manage("test.test","address",403)
 manage("test.test","create",403,kind="html")
+call("maintenance?owner=cdstudent",b'{"action":"status"}',code=403)
+call("maintenance",b'{"action":"reboot"}',code=400)
+call("maintenance",b'{"action":"reset"}',code=400)
+import time
+job=call("maintenance",b'{"action":"status"}')
+for _ in range(30):
+    time.sleep(.3)
+    report=call("maintenance")
+    if report.get("request")==job["request"] and report.get("state")=="done":
+        break
+else:
+    raise AssertionError(report)
+assert "cleverdrop.service · active" in report["lines"],report
 assert call("sites")["PanelManage"]=="https://drop.test:8083/cleverdrop-admin/index.php"
 switched=call("sites?owner=cdstudent")
 assert "SiteIndex" not in switched

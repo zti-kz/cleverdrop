@@ -142,6 +142,7 @@ if [[ -n $owner && -z ${update:-} ]]; then
 fi
 printf '%s\n' "$admin" > "$cfg/admin"
 install -m 644 deploy/panel_tls.py /opt/cleverdrop/panel_tls.py
+install -m 644 deploy/maintenance.py /opt/cleverdrop/maintenance.py
 install -m 644 deploy/repair.py /opt/cleverdrop/repair.py
 install -m 644 deploy/ssh_check.py /opt/cleverdrop/ssh_check.py
 install -m 755 setup.sh /usr/local/bin/cleverdrop

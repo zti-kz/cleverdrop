@@ -188,23 +188,27 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	var users []string
 	var contact string
-	if actor != user || mode == "panel-log" || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
+	if actor != user || mode == "maintenance" || mode == "panel-log" || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
 		if s.demo && user != actor {
 			fail(403)
 			return
 		}
 		if !s.demo {
 			var err error
-			users, contact, err = allowed(actor, user, mode == "sites" || mode == "panel-log")
+			users, contact, err = allowed(actor, user, mode == "sites" || mode == "panel-log" || mode == "maintenance")
 			if err != nil {
 				fail(403)
 				return
 			}
 		}
 	}
-	if mode == "panel-log" {
-		if post || s.demo || actor != user || actor != os.Getenv("CD_ADMIN") || len(users) == 0 {
+	if mode == "panel-log" || mode == "maintenance" {
+		if (post && mode == "panel-log") || s.demo || actor != user || actor != os.Getenv("CD_ADMIN") || len(users) == 0 {
 			fail(403)
+			return
+		}
+		if mode == "maintenance" {
+			maintenance(w, r)
 			return
 		}
 		events, err := panelEvents(r.Context())
@@ -214,6 +218,14 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		}
 		answer(w, events)
 		return
+	}
+	if !s.demo && os.Getenv("CD_ADMIN") != "" && (post || mode == "export") {
+		hold, err := holdProject()
+		if err != nil {
+			fail(409)
+			return
+		}
+		defer hold.Close()
 	}
 	lane.Lock()
 	defer lane.Unlock()

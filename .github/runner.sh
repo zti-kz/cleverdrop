@@ -68,4 +68,5 @@ sudo systemctl daemon-reload
 sudo systemctl start cleverdrop
 trap 'sudo journalctl -u cleverdrop -u cleverdrop-agent -n 25 --no-pager' ERR
 sleep 1
+sudo install -m 644 deploy/maintenance.py /opt/cleverdrop/maintenance.py
 sudo python3 .github/service.py

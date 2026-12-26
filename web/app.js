@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s)
 const strings={
+maintenanceTitle:['Обслуживание','Қызмет көрсету','Maintenance'],
 updateNotes:['Журнал обновления для администратора и повторная проверка при смене версии.','Әкімшіге арналған жаңарту журналы және нұсқа өзгергенде қайта тексеру.','Admin update log and release recheck when the version changes.'],
 updateLog:['Журнал обновления','Жаңарту журналы','Update log'],
 updateChanged:['Версия изменилась. Проверьте новый релиз и подтвердите обновление.','Нұсқа өзгерді. Жаңа нұсқаны тексеріп, жаңартуды растаңыз.','Release changed. Review and confirm the new version.'],
@@ -380,7 +381,7 @@ async function run(fn){
    $('#publish').disabled=$('#publishDB').disabled=$('#publishBoth').disabled=true
    if(e.message==='401'){
      document.body.classList.add('signed-out');$('#welcome').hidden=false
-     $('#returnAdmin').hidden=$('#adminUpdate').hidden=$('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
+     $('#maintenanceOpen').hidden=$('#returnAdmin').hidden=$('#adminUpdate').hidden=$('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
      message('')
    }else message(t(e.message),true)
  }finally{setBusy(false)}
@@ -499,6 +500,90 @@ async function refreshHistory(){
    if(seq===historyRequest)state.textContent=t('localHistory')
  }
 }
+const maintenanceActions={
+ status:['Состояние служб','Қызметтер күйі','Service status'],
+ doctor:['Диагностика','Диагностика','Diagnostics'],
+ repair:['Исправить настройки и HTTPS','Баптаулар мен HTTPS түзету','Repair configuration and HTTPS'],
+ 'ssh-check':['Блокировки Fail2Ban','Fail2Ban бұғаттаулары','Fail2Ban bans'],
+ logs:['Журнал служб','Қызмет журналы','Service log'],
+ 'sessions-status':['Диск и очистка PHP-сессий','Диск және PHP сессиялары','Disk and PHP session cleanup'],
+ 'sessions-inspect':['Подсчитать старые сессии','Ескі сессияларды санау','Count old sessions'],
+ 'sessions-enable':['Очищать сессии ежедневно в 03:17','Күнде 03:17-де тазалау','Enable daily cleanup at 03:17'],
+ 'sessions-disable':['Отключить ежедневную очистку','Күнделікті тазалауды өшіру','Disable daily cleanup'],
+ 'sessions-clean':['Удалить старые сессии','Ескі сессияларды жою','Delete old sessions'],
+ update:['Версия, обновление и журнал','Нұсқа, жаңарту және журнал','Version, updates and history'],
+ reinstall:['Переустановить текущую версию','Ағымдағы нұсқаны қайта орнату','Reinstall this version'],
+ reset:['Сбросить и переустановить','Қалпына келтіріп қайта орнату','Reset and reinstall'],
+ uninstall:['Удалить CleverDrop','CleverDrop жою','Uninstall CleverDrop']
+}
+let maintTimer,maintBusy=false
+const maintText=list=>list[$('#lang').selectedIndex]
+function maintainControls(busy){
+ maintBusy=busy
+ $('#maintChoice').disabled=busy
+ const action=$('#maintChoice').value
+ $('#maintStart').disabled=busy||(!$('#maintVerify').hidden&&$('#maintWord').value!==action)
+}
+function chooseMaintenance(){
+ const a=$('#maintChoice').value,danger=['reset','uninstall','sessions-clean'].includes(a)
+ const warning={
+  reset:['История всех сайтов и прогресс курсов уйдут в архив. Сайты, базы и домен сохранятся.','Тарих пен оқу барысы архивке өтеді. Сайттар мен дерекқорлар сақталады.','All history and course progress will be archived. Sites and databases stay intact.'],
+  uninstall:['Панель CleverDrop отключится. Домен перейдёт на стандартный прокси и может показать файлы public_html. Данные приложения уйдут в архив.','CleverDrop өшеді. Стандартты прокси public_html файлдарын көрсетуі мүмкін. Деректер архивке өтеді.','CleverDrop will stop. The default proxy may expose public_html. App data will be archived.'],
+  reinstall:['Сохранит данные и перезапустит службы. Дождитесь окончания публикаций.','Деректер сақталып, қызметтер қайта іске қосылады. Жариялау аяқталғанша күтіңіз.','Preserves data and restarts services. Wait for all deployments to finish.'],
+  repair:['Может изменить пакеты PHP и настройки сертификата панели.','PHP пакеттері мен сертификат баптаулары өзгеруі мүмкін.','May change PHP packages and panel certificate settings.'],
+  'ssh-check':['Число заблокированных адресов по правилам. Для своего IP выполните cleverdrop ssh-check в SSH.','Бұғатталған мекенжайлар саны. Өз IP үшін SSH арқылы cleverdrop ssh-check орындаңыз.','Ban counts per jail. Run cleverdrop ssh-check in SSH for your own IP.'],
+  logs:['Последние события без приватного текста. Полный журнал доступен через cleverdrop logs.','Соңғы оқиғалар. Толық журнал үшін cleverdrop logs.','Event summary. Use cleverdrop logs for full details.']
+ }
+ const cleanup=['Удаляет PHP-сессии всех пользователей старше суток. Возможен выход из сайтов.','Барлық пайдаланушылардың бір күннен ескі сессиялары жойылады.','Deletes PHP sessions older than a day for all users. Some users may be signed out.']
+ $('#maintHint').textContent=maintText(warning[a]||(['sessions-enable','sessions-clean'].includes(a)?cleanup:['','','']))
+ $('#maintVerify').hidden=!danger
+ $('#maintVerify span').textContent=maintText(['Для подтверждения введите ','Растау үшін енгізіңіз ','Type to confirm '])+a
+ $('#maintWord').value=''
+ $('#maintStart').textContent=maintText(maintenanceActions[a])
+ $('#maintStart').classList.toggle('danger',danger)
+ maintainControls(maintBusy)
+}
+async function maintenanceState(id='',tries=0){
+ const out=$('#maintOutput')
+ clearTimeout(maintTimer)
+ try{
+  const r=await api('maintenance')
+  if(!$('#maintenanceBox').open)return
+  if(id&&r.request!==id){
+   if(tries>6)throw Error()
+   maintTimer=setTimeout(()=>maintenanceState(id,tries+1),1000);return
+  }
+  const busy=r.state==='running'
+  maintainControls(busy)
+  const labels={done:['Готово','Дайын','Done'],running:['Выполняется…','Орындалуда…','Running…'],error:['Ошибка. Проверьте journalctl -u cleverdrop-maintenance','Қате. journalctl -u cleverdrop-maintenance','Failed. Check journalctl -u cleverdrop-maintenance']}
+  out.textContent=r.action?[maintText(maintenanceActions[r.action]),maintText(labels[r.state]),...r.lines].join('\n'):''
+  if(busy)maintTimer=setTimeout(()=>maintenanceState(r.request),2000)
+ }catch{
+  out.textContent=maintText(['Связь прервана. После перезапуска войдите заново. Статус в SSH — cleverdrop status.','Байланыс үзілді. Қайта кіріңіз. SSH — cleverdrop status.','Disconnected. Sign in again after restart or run cleverdrop status in SSH.'])
+ }
+}
+$('#maintenanceOpen').onclick=()=>{
+ const select=$('#maintChoice')
+ select.replaceChildren(...Object.entries(maintenanceActions).map(([k,v])=>new Option(maintText(v),k)))
+ $('#maintOutput').textContent=''
+ maintainControls(true);chooseMaintenance()
+ $('#maintenanceBox').showModal()
+ maintenanceState()
+}
+$('#maintChoice').onchange=chooseMaintenance
+$('#maintWord').oninput=()=>maintainControls(maintBusy)
+$('#maintStart').onclick=async()=>{
+ if(maintBusy)return
+ const action=$('#maintChoice').value
+ if(action==='update'){$('#maintenanceBox').close();$('#updates').click();return}
+ maintainControls(true)
+ $('#maintOutput').textContent=maintText(['Запуск…','Іске қосу…','Starting…'])
+ try{
+ const r=await api('maintenance',{},JSON.stringify({action,confirmation:$('#maintWord').value}))
+ chooseMaintenance()
+ maintenanceState(r.request)
+ }catch{maintainControls(false);$('#maintOutput').textContent=maintText(['Не удалось запустить. Проверьте состояние службы.','Іске қосылмады. Қызметті тексеріңіз.','Cannot start. Check service status.'])}
+}
 function reset(){
  $('#review').hidden=true;pending=null;digest=null
 }
@@ -570,7 +655,7 @@ async function sites(preferred,target=$('#owner').value){
  $('#siteBox').hidden=$('#dbBox').hidden=true
  $('#adminUpdate').hidden=true
  resetPanelLog()
- $('#panelLog').hidden=!c.PanelManage
+ $('#maintenanceOpen').hidden=$('#panelLog').hidden=!c.PanelManage
  if(c.PanelManage)$('#adminUpdate').href=c.PanelManage
  else $('#adminUpdate').removeAttribute('href')
  document.body.classList.remove('signed-out');$('#welcome').hidden=true;$('#dashboard').hidden=false
