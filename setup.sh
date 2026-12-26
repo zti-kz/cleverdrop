@@ -86,7 +86,7 @@ if [[ -n ${CD_AUTO_TAG:-} ]]; then
   [[ $(/usr/local/hestia/bin/v-list-sys-hestia-autoupdate plain) == Enabled ]] || fail 'Automatic updates disabled'
 fi
 if [[ -n ${CD_PANEL_TAG:-} ]]; then
-  [[ $tag == "$CD_PANEL_TAG" ]] || fail 'Release changed. Review the new version in CleverDrop.'
+  [[ $tag == "$CD_PANEL_TAG" ]] || { echo 'Release changed. Review the new version in CleverDrop.' >&2; exit 42; }
 fi
 echo "CleverDrop $tag"
 git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$repo" "$tmp/src"

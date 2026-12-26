@@ -38,3 +38,16 @@ for mode in panel-install update; do
  grep -q done "$p/status" || { sudo journalctl -u cleverdrop-panel -n 20; exit 1; }
  [[ $(tail -1 "$p/results") == "$mode" ]]
 done
+# A superseded offer must refresh metadata without launching an automatic update.
+sudo systemctl stop cleverdrop-panel.path
+sudo systemctl stop cleverdrop-panel.service
+echo 'exit 42' | sudo tee "$p/setup" >/dev/null
+sudo tee "$p/auto.py" >/dev/null <<'PY'
+def check(hour):
+    assert hour == -1
+    open('/opt/cleverdrop-panel/refreshed','w').close()
+PY
+echo v1.0.2 | sudo tee "$p/request" >/dev/null
+sudo "$p/job"
+test -f "$p/refreshed"
+grep -Fxq 'changed:v1.0.2' "$p/status"

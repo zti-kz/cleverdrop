@@ -16,7 +16,16 @@ if [[ -s /etc/cleverdrop/server ]]; then
     [[ $reviewed =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
     export CD_PANEL_TAG="$reviewed"
   fi
-  "$p/setup" update
+  result=0
+  "$p/setup" update || result=$?
+  if [[ $result == 42 && -n ${reviewed:-} ]]; then
+    # Refresh release notes only, even during the automatic installation hour.
+    python3 -I -c 'import runpy; runpy.run_path("/opt/cleverdrop-panel/auto.py")["check"](-1)' || echo "Release refresh failed" >&2
+    echo "changed:$reviewed" > "$p/status"
+    trap - EXIT
+    exit 0
+  fi
+  if (( result )); then exit "$result"; fi
 else
   export CD_FRESH_ONLY=1
   printf '%s\n%s\n' "$host" "$host" | "$p/setup" panel-install

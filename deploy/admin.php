@@ -50,6 +50,9 @@ $tags=array_values(array_filter(is_array($notes)?array_keys($notes):[],'cdTag'))
 usort($tags,fn($a,$b)=>version_compare(substr($b,1),substr($a,1)));
 $latest=$tags[0]??"";
 $updates=array_filter($tags,fn($tag)=>cdTag($version)&&version_compare(substr($tag,1),substr($version,1),'>'));
+$previous=str_starts_with($job,"changed:")?substr($job,8):"";
+$changed=cdTag($previous);
+if($changed && $previous===$latest){$latest="";$updates=[];}
 $canStart=$version===""||!empty($updates);
 $pending=$_SESSION["cd_pending"]??null;
 if($pending && time()-$pending["at"]>1300){unset($_SESSION["cd_pending"]);$pending=null;}
@@ -68,7 +71,7 @@ if ($_SERVER["REQUEST_METHOD"]==="POST"){
 if ($_SERVER["REQUEST_METHOD"]!=="GET") denyCD();
 $busy=$job==="running"||($pending && isset($_GET["started"]));
 $success=false;
-$failed=$job==="error";
+$failed=$changed||$job==="error";
 if($pending&&!$busy){
     $success=$job==="done"&&cdTag($version)&&(!$pending["from"]||$pending["to"]===$version);
     if(!$success&&!$failed&&time()-$pending["at"]<15)$busy=true;
@@ -117,7 +120,10 @@ const timer=setInterval(()=>{
 link.onclick=e=>{e.preventDefault();clearInterval(timer);location.replace(link.href)}
 </script>
 <?php else: ?>
-<?php if($failed): ?><p class="failure">Операция не завершена. Проверьте журнал cleverdrop-panel.service.</p><?php endif; ?>
+<?php if($changed): ?>
+<p class="failure">Список релизов изменился. Установка <?= cdText($previous) ?> не началась.
+<?= $latest && $updates ? "Проверьте изменения ниже и подтвердите новую версию." : (!$latest ? "Обновите страницу через несколько минут." : "") ?></p>
+<?php elseif($failed): ?><p class="failure">Операция не завершена. Проверьте журнал cleverdrop-panel.service.</p><?php endif; ?>
 <?php if(!$version): ?>
 <p>Установка на свободном домене <strong>@HOST@</strong>. Настройте DNS и откройте порты 80 и 443.</p>
 <?php elseif(!$latest||!cdTag($version)): ?>
