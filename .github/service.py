@@ -207,7 +207,7 @@ with zipfile.ZipFile(data,'w') as only:
 payload=data.getvalue()
 params=q+'&dbzip=yes&db=cdstudent_db'
 review=call('check'+params,payload)
-assert review['diff']=={'~':['database.sql']}
+assert not review['diff'] and review['database']['Only'],review
 params+='&rev='+review['rev']
 call('publish'+params+'&sql=yes&scope=both',payload,code=412)
 original=index.read_bytes()
