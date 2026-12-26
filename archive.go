@@ -26,6 +26,10 @@ const instructions = "# CleverDrop for HestiaCP\nReview the project structure an
 
 var invalid = errors.New("invalid project")
 
+type filenameEncodingError struct{ Folder string }
+
+func (e *filenameEncodingError) Error() string { return "filename is not UTF-8 in " + e.Folder }
+
 func safe(n string) bool {
 	return n != "." && fs.ValidPath(n) && utf8.ValidString(n) && len(n) <= 1024 && !strings.ContainsAny(n, "\\:\x00\r\n") && !strings.Contains("/"+n+"/", "/.git/")
 }

@@ -18,6 +18,7 @@ import (
 
 	"syscall"
 	"time"
+	"unicode/utf8"
 )
 
 func invoke(p project, mode string, input io.Reader, output io.Writer) error {
@@ -47,11 +48,21 @@ func invoke(p project, mode string, input io.Reader, output io.Writer) error {
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
 	cmd.Stdin = input
 	cmd.Stdout = output
-	cmd.Stderr = os.Stderr
+	diagnostic := &bounded{max: 16384}
+	cmd.Stderr = diagnostic
 	err := cmd.Run()
 	var x *exec.ExitError
 	if errors.As(err, &x) && x.ExitCode() == 2 {
 		return tooBig
+	}
+	if errors.As(err, &x) && x.ExitCode() == 3 {
+		var issue filenameEncodingError
+		if json.Unmarshal(diagnostic.Bytes(), &issue) == nil && (issue.Folder == "." || safe(issue.Folder)) {
+			return &issue
+		}
+	}
+	if err != nil && diagnostic.Len() > 0 {
+		return fmt.Errorf("%w: %q", err, diagnostic.String())
 	}
 	return err
 }
@@ -108,6 +119,13 @@ func work(mode, dir string) error {
 		e = fs.WalkDir(rootDir.FS(), ".", func(n string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
+			}
+			if !utf8.ValidString(n) {
+				folder := filepath.Dir(n)
+				for folder != "." && !safe(folder) {
+					folder = filepath.Dir(folder)
+				}
+				return &filenameEncodingError{Folder: folder}
 			}
 			if d.IsDir() {
 				return nil

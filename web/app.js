@@ -85,6 +85,8 @@ versionName:['Название версии','Нұсқа атауы','Version na
 saveDBPoint:['Сохранить версию базы','Дерекқор нұсқасын сақтау','Save database version'],
 dbVersions:['Версии базы','Дерекқор нұсқалары','Database versions'],
 independentDBRelease:['Импорт базы работает независимо от файлов сайта.','Дерекқор импорты сайт файлдарына тәуелсіз.','Database import works independently of site files.'],
+filenameRelease:['Показ папки с неподдерживаемой кодировкой имён.','Атаулар кодтауы қолдау таппайтын қалтаны көрсету.','Show the folder containing filenames with unsupported encoding.'],
+filenameEncoding:['В папке {folder} есть файлы со старой кодировкой имён. Откройте «Файлы», чтобы проверить папку.','{folder} қалтасында атаулары ескі кодтаудағы файлдар бар. Қалтаны «Файлдар» бөлімінен тексеріңіз.','Some filenames in {folder} use an unsupported encoding. Open Files to inspect the folder.'],
 projectUnavailable:['Общий ZIP сайта недоступен.','Сайттың толық ZIP архиві қолжетімсіз.','The full site ZIP is unavailable.'],
 exportWithDB:['Скачать сайт и базу · ZIP','Сайт пен дерекқорды жүктеу · ZIP','Download site and database · ZIP'],
 dbFallback:['Выберите другую базу или «Без базы» вверху страницы.','Жоғарыдан басқа дерекқорды немесе «Дерекқорсыз» таңдаңыз.','Choose another database or “No database” at the top.'],
@@ -377,7 +379,14 @@ async function archive(databaseOnly=false){
 const url=(op,q={})=>'/api/'+op+'?'+new URLSearchParams({owner:$('#owner').value,site:$('#site').value,...q})
 async function api(op,q={},body,headers={}){
  const r=await fetch(url(op,q),body===undefined?{}:{method:'POST',headers:{'X-CleverDrop':'1',...headers},body})
- if(!r.ok)throw Error(String(r.status))
+ if(!r.ok){
+   const error=Error(String(r.status))
+   if(r.status===422&&r.headers.get('Content-Type')?.startsWith('application/json')){
+     const detail=await r.json()
+     if(detail.code==='filenameEncoding')error.folder=detail.folder
+   }
+   throw error
+ }
  return r.json()
 }
 async function run(fn){
@@ -802,7 +811,7 @@ async function load(){
  catch(e){
    if(e.message==='401')throw e
    $('#dbConflict').hidden=false
-   $('#dbConflict').textContent=t('projectUnavailable')+' '+t(e.message)
+   $('#dbConflict').textContent=t('projectUnavailable')+' '+(e.folder?t('filenameEncoding').replace('{folder}',()=>e.folder):t(e.message))
    return
  }
  $('#choose').hidden=$('#export').hidden=false

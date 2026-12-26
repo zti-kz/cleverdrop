@@ -1,7 +1,7 @@
 """Run only on the disposable CI runner after runner.sh."""
 from http.client import HTTPConnection
 from http.cookies import SimpleCookie
-import hashlib, hmac, io, json, socket, zipfile
+import hashlib, hmac, io, json, os, socket, zipfile
 from pathlib import Path
 
 cookies = {}
@@ -194,9 +194,9 @@ for domain in ["other.test","lesson.test"]:
     assert call("state"+q)["rev"]==rev
 print("Live merge, site identity, named checkpoint and restore OK")
 
-blocked=index.parent/'legacy:name.html'
+blocked=index.parent/os.fsdecode(b'legacy-\xff.html')
 blocked.write_text('legacy')
-call('state'+q,code=422)
+assert call('state'+q,code=422)=={'code':'filenameEncoding','folder':'public_html'}
 call('checkpoint'+q+'&dbzip=yes&db=cdstudent_db',b'Before import')
 saved=call('state'+q+'&dbzip=yes')
 assert saved[0]['Label']=='Before import',saved

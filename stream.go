@@ -230,6 +230,13 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 	fail := func(code int) { http.Error(w, http.StatusText(code), code) }
 	report := func(e error) {
 		log.Printf("%s %s %s: %v", mode, p.User, p.Domain, e)
+		var issue *filenameEncodingError
+		if errors.As(e, &issue) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(422)
+			json.NewEncoder(w).Encode(map[string]string{"code": "filenameEncoding", "folder": filepath.Join("public_html", issue.Folder)})
+			return
+		}
 		switch {
 		case errors.Is(e, tooBig):
 			fail(413)

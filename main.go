@@ -537,6 +537,11 @@ func main() {
 			if errors.Is(err, tooBig) {
 				os.Exit(2)
 			}
+			var issue *filenameEncodingError
+			if errors.As(err, &issue) {
+				json.NewEncoder(os.Stderr).Encode(issue)
+				os.Exit(3)
+			}
 			log.Printf("worker %s: %v", os.Args[2], err)
 			os.Exit(1)
 		}
