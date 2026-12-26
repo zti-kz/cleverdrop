@@ -5,21 +5,65 @@ import (
 	"context"
 	"database/sql"
 	"github.com/go-sql-driver/mysql"
+	"io"
 	"log"
+	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 )
 
+func sqlLimit() int {
+	data, _ := os.ReadFile("/etc/cleverdrop/sql-limit")
+	return parseSQLLimit(string(data))
+}
+func parseSQLLimit(raw string) int {
+	switch strings.TrimSpace(raw) {
+	case "64", "128", "256", "384", "512":
+		n, _ := strconv.Atoi(strings.TrimSpace(raw))
+		return n << 20
+	}
+	return 128 << 20
+}
+
+type dumpWriter struct {
+	out      io.Writer
+	left     int
+	overflow bool
+}
+
+func (w *dumpWriter) Write(p []byte) (int, error) {
+	if len(p) > w.left {
+		w.overflow = true
+		return 0, tooBig
+	}
+	n, e := w.out.Write(p)
+	w.left -= n
+	return n, e
+}
+
 const socket = "/run/mysqld/mysqld.sock"
 
 func dump(db string) ([]byte, error) {
+	var buf bytes.Buffer
+	err := writeDump(db, &buf)
+	return buf.Bytes(), err
+}
+func writeDump(db string, out io.Writer) error {
 	if !database.MatchString(db) {
-		return nil, invalid
+		return invalid
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 80*time.Second)
 	defer cancel()
-	return output(exec.CommandContext(ctx, "/usr/bin/mariadb-dump", "--no-defaults", "--socket="+socket, "--user=root", "--single-transaction", "--skip-comments", "--skip-triggers", "--hex-blob", "--default-character-set=utf8mb4", db), limit)
+	cmd := exec.CommandContext(ctx, "/usr/bin/mariadb-dump", "--no-defaults", "--socket="+socket, "--user=root", "--single-transaction", "--skip-comments", "--skip-triggers", "--hex-blob", "--default-character-set=utf8mb4", db)
+	b := &dumpWriter{out: out, left: sqlLimit()}
+	cmd.Stdout = b
+	err := cmd.Run()
+	if b.overflow {
+		return tooBig
+	}
+	return err
 }
 func connect(u, pw, db string, multi bool) (*sql.DB, error) {
 	c := mysql.NewConfig()

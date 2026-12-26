@@ -12,6 +12,8 @@ func TestDBSelection(t *testing.T) {
 		"define( 'DB_NAME', 'demo_wp' );":              "demo_wp",
 		"DB_DATABASE=\"demo_blog\"\nDB_HOST=localhost": "demo_blog",
 		"public $db = 'demo_joomla';":                  "demo_joomla",
+		"<?php define('DB_NAME','demo_wp');":           "demo_wp",
+		"DB_NAME=demo_env\nDB_HOST=localhost":          "demo_env",
 		"$dbname='u_custom';":                          "u_custom",
 		"DB_DATABASE=demo\nDB_HOST=remote.test":        "",
 		"define('DB_NAME',getenv('NAME'));":            "",

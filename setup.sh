@@ -14,6 +14,14 @@ case ${1:-install} in
     exec python3 -I /opt/cleverdrop/maintenance.py "$1" ;;
   status) systemctl --no-pager status cleverdrop cleverdrop-agent; exit ;;
   logs) journalctl --no-pager -u cleverdrop -u cleverdrop-agent -n 80; exit ;;
+  sql-limit)
+    [[ $EUID == 0 && -s $cfg/server ]] || fail 'Run as root on an installed server'
+    if [[ $# == 1 ]];then
+      if [[ -f $cfg/sql-limit ]]; then cat "$cfg/sql-limit";else echo 128;fi
+      exit
+    fi
+    [[ $# == 2 && $2 =~ ^(64|128|256|384|512)$ ]] || fail 'Usage: cleverdrop sql-limit [64|128|256|384|512]'
+    exec python3 -I /opt/cleverdrop/maintenance.py "sql-limit-$2" ;;
   sessions) exec /usr/bin/python3 -I /opt/cleverdrop/sessions.py "${2:-status}" ;;
   repair)
     [[ $EUID == 0 && -s $cfg/server ]] || fail 'Run as root on an installed server'
@@ -70,7 +78,7 @@ case ${1:-install} in
   version) cat /opt/cleverdrop/VERSION; exit ;;
   update) [[ -s $cfg/server ]] || fail 'CleverDrop configuration not found';;
   install|panel-install|panel-enable) ;;
-  *) fail 'Usage: cleverdrop [install|update|reinstall|reset|uninstall|version|doctor|repair|sessions|status|logs|ssh-check|panel-enable DOMAIN]' ;;
+  *) fail 'Usage: cleverdrop [install|update|reinstall|reset|uninstall|version|doctor|repair|sql-limit|sessions|status|logs|ssh-check|panel-enable DOMAIN]' ;;
 esac
 [[ $EUID == 0 && -s /etc/hestiacp/hestia.conf ]] || fail 'Run as root on HestiaCP'
 bootstrap=()

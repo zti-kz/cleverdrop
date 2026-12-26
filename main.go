@@ -362,7 +362,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if mode == "metadata" {
-		meta := map[string]string{"db": db, "detected": detected, "conflict": conflict}
+		meta := map[string]string{"db": db, "detected": detected, "conflict": conflict, "sqlMiB": fmt.Sprint(sqlLimit() >> 20)}
 		if !s.demo {
 			row, err := webRecord(p)
 			if err != nil {

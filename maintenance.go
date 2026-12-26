@@ -11,7 +11,7 @@ import (
 
 func maintenanceAllowed(action, confirmation string) bool {
 	switch action {
-	case "ssh-check", "logs", "status", "doctor", "repair", "sessions-status", "sessions-inspect", "sessions-disable", "sessions-enable", "reinstall":
+	case "sql-limit-64", "sql-limit-128", "sql-limit-256", "sql-limit-384", "sql-limit-512", "ssh-check", "logs", "status", "doctor", "repair", "sessions-status", "sessions-inspect", "sessions-disable", "sessions-enable", "reinstall":
 		return true
 	case "sessions-clean", "reset", "uninstall":
 		return confirmation == action

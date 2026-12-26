@@ -58,11 +58,18 @@ func (m *manifest) add(n string, r io.Reader, out io.Writer) error {
 	return nil
 }
 func inspect(f *os.File, index bool, dest string) (manifest, []byte, error) {
+	return inspectArchive(f, index, dest, true)
+}
+func inspectArchive(f *os.File, index bool, dest string, collectSQL bool) (manifest, []byte, error) {
 	m := manifest{Hashes: site{}}
 	st, e := f.Stat()
 	if e != nil || st.Size() > wireLimit {
 		return m, nil, tooBig
 	}
+	maxSQL := sqlLimit()
+	if dest != "" {
+		maxSQL = projectLimit
+	} // Worker extracts only website files from an agent-validated archive.
 	z, e := zip.NewReader(f, st.Size())
 	if e != nil {
 		return m, nil, invalid
@@ -104,7 +111,7 @@ func inspect(f *os.File, index bool, dest string) (manifest, []byte, error) {
 		if n != dumpName && !strings.HasPrefix(n, "public_html/") {
 			return m, nil, invalid
 		}
-		if item.UncompressedSize64 > uint64(projectLimit-m.Size) || n == dumpName && item.UncompressedSize64 > limit {
+		if item.UncompressedSize64 > uint64(projectLimit-m.Size) || n == dumpName && item.UncompressedSize64 > uint64(maxSQL) {
 			return m, nil, tooBig
 		}
 		if n == "public_html/index.html" || n == "public_html/index.php" || n == "public_html/index.htm" {
@@ -117,7 +124,7 @@ func inspect(f *os.File, index bool, dest string) (manifest, []byte, error) {
 		var target io.Writer = io.Discard
 		var file *os.File
 		if n == dumpName {
-			if dest == "" {
+			if dest == "" && collectSQL {
 				target = &sql
 			}
 		} else if dest != "" {
@@ -148,27 +155,49 @@ func inspect(f *os.File, index bool, dest string) (manifest, []byte, error) {
 	return m, sql.Bytes(), nil
 }
 func dispose(f *os.File) { f.Close(); os.Remove(f.Name()) }
-func (p project) capture(archive *os.File, stage func(string)) (manifest, error) {
+func (p project) capture(archive *os.File, stage func(string), compare bool) (manifest, error) {
 	var m manifest
+	var input io.Reader = bytes.NewReader(nil)
 	var sql []byte
 	var e error
 	if p.DB != "" {
 		stage("dumping")
-		sql, e = dump(p.DB)
+		if compare {
+			sql, e = dump(p.DB)
+			input = bytes.NewReader(sql)
+		} else {
+			// Private, unlinked spool. Avoid keeping a full dump in RAM during scan and export.
+			f, err := os.CreateTemp(p.dir(), ".sql-")
+			if err != nil {
+				return m, err
+			}
+			defer f.Close()
+			if err = os.Remove(f.Name()); err != nil {
+				return m, err
+			}
+			e = writeDump(p.DB, f)
+			if e == nil {
+				_, e = f.Seek(0, 0)
+			}
+			input = f
+		}
+		if errors.Is(e, tooBig) {
+			return m, tooBig
+		}
 		if e != nil {
 			return m, dbError
 		}
 	}
 	if archive == nil {
 		var buf bytes.Buffer
-		if e = invoke(p, "scan", bytes.NewReader(sql), &buf); e == nil {
+		if e = invoke(p, "scan", input, &buf); e == nil {
 			e = json.Unmarshal(buf.Bytes(), &m)
 		}
 	} else {
 		stage("packing")
-		if e = invoke(p, "read", bytes.NewReader(sql), archive); e == nil {
+		if e = invoke(p, "read", input, archive); e == nil {
 			stage("verifying")
-			m, _, e = inspect(archive, false, "")
+			m, _, e = inspectArchive(archive, false, "", false)
 		}
 	}
 	m.originalSQL = sql
@@ -207,7 +236,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 	if mode == "publish" && q.Get("version") == "" {
 		baseline = probeSite(p, "", invalid)
 	}
-	old, e := p.capture(backup, stage)
+	old, e := p.capture(backup, stage, mode == "check")
 	if e != nil {
 		report(e)
 		return

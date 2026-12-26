@@ -193,3 +193,19 @@ for domain in ["other.test","lesson.test"]:
     publish(q+"&rev="+state["rev"]+"&version="+state["history"][1]["ID"],b"")
     assert call("state"+q)["rev"]==rev
 print("Live merge, site identity, named checkpoint and restore OK")
+
+# Real MariaDB export above the former 64 MiB limit on the disposable runner.
+import subprocess
+subprocess.run(['mariadb','cdstudent_db','-e',
+    "CREATE TABLE wp_options_test (n INT, v LONGTEXT); INSERT INTO wp_options_test SELECT seq, REPEAT('x',1048576) FROM seq_1_to_93"],check=True)
+assert call('metadata'+q)['sqlMiB']=='128'
+assert call('state'+q)['db']=='cdstudent_db'
+with zipfile.ZipFile(io.BytesIO(call('export'+q))) as dbzip:
+    assert 93<<20 < dbzip.getinfo('database.sql').file_size < 128<<20
+Path('/etc/cleverdrop/sql-limit').write_text('64')
+call('state'+q,code=413)
+call('bind'+q+'&db=foreign_user',b'',code=403)
+call('bind'+q+'&db=',b'')
+assert not call('state'+q)['db']
+Path('/etc/cleverdrop/sql-limit').unlink()
+print('93 MiB SQL export, size failure and manual fallback OK')

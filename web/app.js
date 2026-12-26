@@ -82,6 +82,9 @@ ownerLabel:["Пользователь", "Пайдаланушы", "User"],
 
 releaseDialogs:['Подсветка шагов, встроенные окна и редактируемое имя версии по домену, дате и времени.','Қадамдарды бөлектеу, кірістірілген терезелер және домен, күн мен уақыттан құралатын нұсқа атауы.','Highlighted steps, in-app dialogs and editable names based on the domain, date and time.'],
 versionName:['Название версии','Нұсқа атауы','Version name'],
+dbFallback:['Выберите другую базу или «Без базы» вверху страницы.','Жоғарыдан басқа дерекқорды немесе «Дерекқорсыз» таңдаңыз.','Choose another database or “No database” at the top.'],
+sqlRelease:['Настройка лимита SQL и выбор базы рядом с сайтом.','SQL шегі және сайттың дерекқорын таңдау.','Configurable SQL limits and manual database selection.'],
+dbUse:['Выбор влияет на архивы и публикацию в CleverDrop. Настройки подключения сайта сохранятся.','Таңдау архив пен жариялауға әсер етеді. Сайт баптаулары өзгермейді.','This affects backups and publishing in CleverDrop. Site connection settings stay unchanged.'],
 changeDbChoice:['Изменить выбор базы','Дерекқор таңдауын өзгерту','Change database selection'],
 checkInput:['Проверьте поле','Өрісті тексеріңіз','Check this field'],
 saveLabel:['Сохранить','Сақтау','Save'],
@@ -282,7 +285,7 @@ same:['Нет изменений','Өзгерістер жоқ','No changes'],no
 400:['Проверьте ZIP и наличие index.html или index.php','ZIP және index.html немесе index.php файлын тексеріңіз','Check ZIP and index.html or index.php'],
 409:['Проект изменился. Обновите страницу.','Жоба өзгерді. Бетті жаңартыңыз.','Project changed. Reload.'],
 412:['Проверьте выбор базы и database.sql','Дерекқор мен database.sql файлын тексеріңіз','Check database selection and database.sql'],
-413:['Лимит проекта — 512 МиБ и 50 000 файлов. SQL — до 64 МиБ.','Жоба тым үлкен','Project too large'],
+413:['Лимит проекта — 512 МиБ и 50 000 файлов. Проверьте также лимит SQL.','Жоба 512 МиБ, 50 000 файлға дейін. SQL шегін тексеріңіз.','Project limit: 512 MiB, 50,000 files. Check the SQL limit.'],
 error:['Ошибка. Проверьте сайт и журнал службы.','Қате. Сайт пен қызмет журналын тексеріңіз.','Error. Check the site and service log.']
 }
 $('#lang').value=localStorage.lang||'RU'
@@ -501,6 +504,7 @@ async function refreshHistory(){
  }
 }
 const maintenanceActions={
+ ...Object.fromEntries([64,128,256,384,512].map(n=>['sql-limit-'+n,['Лимит SQL · '+n+' МиБ','SQL шегі · '+n+' МиБ','SQL limit · '+n+' MiB']])),
  status:['Состояние служб','Қызметтер күйі','Service status'],
  doctor:['Диагностика','Диагностика','Diagnostics'],
  repair:['Исправить настройки и HTTPS','Баптаулар мен HTTPS түзету','Repair configuration and HTTPS'],
@@ -535,7 +539,7 @@ function chooseMaintenance(){
   logs:['Последние события без приватного текста. Полный журнал доступен через cleverdrop logs.','Соңғы оқиғалар. Толық журнал үшін cleverdrop logs.','Event summary. Use cleverdrop logs for full details.']
  }
  const cleanup=['Удаляет PHP-сессии всех пользователей старше суток. Возможен выход из сайтов.','Барлық пайдаланушылардың бір күннен ескі сессиялары жойылады.','Deletes PHP sessions older than a day for all users. Some users may be signed out.']
- $('#maintHint').textContent=maintText(warning[a]||(['sessions-enable','sessions-clean'].includes(a)?cleanup:['','','']))
+ $('#maintHint').textContent=maintText(a.startsWith('sql-limit-')?['Для всех сайтов. Файлы и SQL вместе до 512 МиБ. Для сравнения больших баз нужна свободная память.','Барлық сайттар үшін. Файлдар мен SQL бірге 512 МиБ дейін. Салыстыруға бос жад қажет.','All sites. Files and SQL combined up to 512 MiB. Comparing large dumps requires free RAM.']:warning[a]||(['sessions-enable','sessions-clean'].includes(a)?cleanup:['','','']))
  $('#maintVerify').hidden=!danger
  $('#maintVerify span').textContent=maintText(['Для подтверждения введите ','Растау үшін енгізіңіз ','Type to confirm '])+a
  $('#maintWord').value=''
@@ -565,6 +569,7 @@ async function maintenanceState(id='',tries=0){
 $('#maintenanceOpen').onclick=()=>{
  const select=$('#maintChoice')
  select.replaceChildren(...Object.entries(maintenanceActions).map(([k,v])=>new Option(maintText(v),k)))
+ select.value="status"
  $('#maintOutput').textContent=''
  maintainControls(true);chooseMaintenance()
  $('#maintenanceBox').showModal()
@@ -749,8 +754,21 @@ async function load(){
  $('#versions').replaceChildren()
  $('#info').textContent=t('files')
  $('#choose').disabled=true
- $('#db').value=''
- const meta=metadata=$('#files').hidden?await api('metadata'):await api('identify',{},'')
+ $('#dbBox').hidden=false
+ $('#export').disabled=true
+ $('#savePoint').hidden=true
+ $('#dbConflict').hidden=true
+ $('#db').selectedIndex=-1
+ $('#sqlSize').textContent=''
+ try{metadata=$('#files').hidden?await api('metadata'):await api('identify',{},'')}
+ catch(e){
+   if(e.message==='412'){
+     $('#dbConflict').hidden=false
+     $('#dbConflict').textContent=t('dbFallback')
+   }
+   throw e
+ }
+ const meta=metadata
  if(!$('#files').hidden){
   $('#visit').href=(meta.ssl==='no'?'http://':'https://')+$('#site').value+'/'
   $('#visit').hidden=$('#errors').hidden=false
@@ -760,15 +778,20 @@ async function load(){
     $('#panelDB').hidden=false
   }
  }
- $('#db').value=meta.db
- const chooser=$('#dbBox')
- const advanced=!!meta.db&&!meta.conflict
- $(advanced?'#moreTools':'#selectors').append(chooser)
- chooser.hidden=$('#db').options.length<2
+ $('#db').value=meta.db||''
+ $('#sqlSize').textContent=meta.sqlMiB?' · SQL ≤ '+meta.sqlMiB+' MiB':''
  $('#dbConflict').hidden=!meta.conflict
  $('#dbConflict').textContent=t('conflictDB')+' · '+meta.conflict
  $('#info').textContent=t('files')+'\n'+dbLabel(meta.db)
- current=await api('state')
+ try{current=await api('state')}
+ catch(e){
+   if(meta.db){
+    $('#dbConflict').hidden=false
+    $('#dbConflict').textContent=dbLabel(meta.db)+' · '+t(e.message)+' '+t('dbFallback')
+   }
+   throw e
+ }
+ $('#export').disabled=false
  $('#choose').disabled=false
  $('#savePoint').hidden=$('#files').hidden
  if(!localStorage.cdIntro && !accountNames.length)startGuide()
@@ -1105,9 +1128,10 @@ $('#site').onchange=()=>run(async()=>{
 })
 $('#db').onchange=()=>run(async()=>{
  if($('#preferences').open)$('#preferences').close()
- if(metadata.db&&!await ask('changeDbChoice',metadata.db+' → '+($('#db').value||t('none'))+'?')){$('#db').value=metadata.db;return}
+ if(!await ask('changeDbChoice',(metadata.db||t('none'))+' → '+($('#db').value||t('none'))+'? '+t('dbUse'))){if(metadata.db===undefined)$('#db').selectedIndex=-1;else $('#db').value=metadata.db||'';return}
  reset();current=null
- await api('bind',{db:$('#db').value},'');await load()
+ try{await api('bind',{db:$('#db').value},'')}catch(e){if(metadata.db===undefined)$('#db').selectedIndex=-1;else $('#db').value=metadata.db||'';throw e}
+ await load()
 })
 $('#copyPrompt').onclick=()=>run(async()=>{
  const text=taskText(),field=$('#manualPrompt')

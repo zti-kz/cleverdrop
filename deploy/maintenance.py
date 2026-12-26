@@ -17,6 +17,7 @@ hestia = Path('/usr/local/hestia')
 report = Path('/run/cleverdrop-maintenance.json')
 simple = {
     'doctor': [cli,'doctor'], 'repair': [cli,'repair'],
+    **{'sql-limit-'+str(size):None for size in (64,128,256,384,512)},
     'status': None, 'ssh-check': None, 'logs': None,
     **{'sessions-'+mode:[cli,'sessions',mode] for mode in ('status','inspect','enable','disable','clean')}
 }
@@ -101,13 +102,23 @@ def main(action):
     with lock('maintenance'):
         publish(action,'running',lines)
         try:
-            if action=='ssh-check':
+            if action.startswith('sql-limit-'):
+                size=action.rsplit('-',1)[1]
+                with lock('install'), lock('projects'):
+                    tmp=cfg/'sql-limit.tmp'
+                    tmp.write_text(size+'\n')
+                    tmp.replace(cfg/'sql-limit')
+                lines.append('SQL · '+size+' MiB')
+                print(lines[-1])
+            elif action=='ssh-check':
                 run('systemctl','is-active','--quiet','fail2ban')
                 for jail in ('ssh-iptables','hestia-iptables','phpmyadmin-auth','recidive'):
                     result=subprocess.run(['fail2ban-client','status',jail],capture_output=True,text=True,timeout=8,env=dict(os.environ,LC_ALL='C'))
                     count=re.search(r'Currently banned:\s*(\d+)',result.stdout)
                     lines.append(jail+' · '+(count[1] if count else '—'))
             elif action=='status':
+                size=(cfg/'sql-limit').read_text().strip() if (cfg/'sql-limit').exists() else '128'
+                lines.append('SQL · '+size+' MiB')
                 for name in services+timers:
                     state=subprocess.run(['systemctl','is-active',name],capture_output=True,text=True).stdout.strip()
                     lines.append(name+' · '+state)
