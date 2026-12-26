@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"golang.org/x/sys/unix"
 	"io"
 	"io/fs"
@@ -46,6 +47,7 @@ func invoke(p project, mode string, input io.Reader, output io.Writer) error {
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
 	cmd.Stdin = input
 	cmd.Stdout = output
+	cmd.Stderr = os.Stderr
 	err := cmd.Run()
 	var x *exec.ExitError
 	if errors.As(err, &x) && x.ExitCode() == 2 {
@@ -58,13 +60,19 @@ func work(mode, dir string) error {
 		return invalid
 	}
 	real, e := filepath.EvalSymlinks(dir)
-	if e != nil || real != dir {
-		return invalid
+	if e != nil {
+		return fmt.Errorf("resolve site directory: %w", e)
+	}
+	if real != dir {
+		return errors.New("site directory uses a symbolic link")
 	}
 	root := filepath.Join(dir, "public_html")
 	info, e := os.Lstat(root)
-	if e != nil || !info.IsDir() {
-		return invalid
+	if e != nil {
+		return fmt.Errorf("check public_html: %w", e)
+	}
+	if !info.IsDir() {
+		return errors.New("public_html is not a directory or is a symbolic link")
 	}
 	if mode == "lines" {
 		return lineReview(root, os.Stdin, os.Stdout)
@@ -105,14 +113,17 @@ func work(mode, dir string) error {
 				return nil
 			}
 			if !d.Type().IsRegular() {
-				return invalid
+				return fmt.Errorf("unsupported file type %s at %q", d.Type(), n)
 			}
 			f, err := rootDir.Open(n)
 			if err != nil {
 				return err
 			}
 			defer f.Close()
-			return add("public_html/"+n, f)
+			if err := add("public_html/"+n, f); err != nil {
+				return fmt.Errorf("scan %q: %w", n, err)
+			}
+			return nil
 		})
 		if e != nil {
 			return e

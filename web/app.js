@@ -82,8 +82,10 @@ ownerLabel:["Пользователь", "Пайдаланушы", "User"],
 
 releaseDialogs:['Подсветка шагов, встроенные окна и редактируемое имя версии по домену, дате и времени.','Қадамдарды бөлектеу, кірістірілген терезелер және домен, күн мен уақыттан құралатын нұсқа атауы.','Highlighted steps, in-app dialogs and editable names based on the domain, date and time.'],
 versionName:['Название версии','Нұсқа атауы','Version name'],
+independentDBRelease:['Импорт базы работает независимо от файлов сайта.','Дерекқор импорты сайт файлдарына тәуелсіз.','Database import works independently of site files.'],
+projectUnavailable:['Общий ZIP сайта недоступен.','Сайттың толық ZIP архиві қолжетімсіз.','The full site ZIP is unavailable.'],
+exportWithDB:['Скачать сайт и базу · ZIP','Сайт пен дерекқорды жүктеу · ZIP','Download site and database · ZIP'],
 dbFallback:['Выберите другую базу или «Без базы» вверху страницы.','Жоғарыдан басқа дерекқорды немесе «Дерекқорсыз» таңдаңыз.','Choose another database or “No database” at the top.'],
-disconnectDB:['Отвязать базу','Байланысты үзу','Unlink database'],
 downloadDatabase:['Скачать базу · ZIP','Дерекқорды жүктеп алу · ZIP','Download database · ZIP'],
 importDatabase:['Импортировать базу','Дерекқорды импорттау','Import database'],
 dbArchiveHint:['В ZIP нужен database.sql. Файлы сайта останутся без изменений.','ZIP ішінде database.sql болуы керек. Сайт файлдары өзгермейді.','ZIP must contain database.sql. Site files stay unchanged.'],
@@ -757,6 +759,7 @@ async function load(){
  $('#changes').hidden=true
  $('#versions').replaceChildren()
  $('#info').textContent=t('files')
+ $('#choose').hidden=$('#export').hidden=$('#importDatabase').hidden=$('#dbArchiveHint').hidden=true
  $('#choose').disabled=true
  $('#dbManagement').hidden=true
  $('#databaseActions').hidden=true
@@ -788,19 +791,22 @@ async function load(){
  $('#dbManagement').hidden=$('#files').hidden
  $('#databaseActions').hidden=!meta.db
  $('#dbEmpty').hidden=!!meta.db
- $('#importDatabase').disabled=true
+ $('#importDatabase').hidden=$('#dbArchiveHint').hidden=!meta.db||!!meta.conflict
+ $('#importDatabase').disabled=!meta.db||!!meta.conflict
  $('#sqlSize').textContent=meta.sqlMiB?' · SQL ≤ '+meta.sqlMiB+' MiB':''
  $('#dbConflict').hidden=!meta.conflict
  $('#dbConflict').textContent=t('conflictDB')+' · '+meta.conflict
  $('#info').textContent=t('files')+'\n'+dbLabel(meta.db)
  try{current=await api('state')}
  catch(e){
-   if(meta.db){
-    $('#dbConflict').hidden=false
-    $('#dbConflict').textContent=dbLabel(meta.db)+' · '+t(e.message)+' '+t('dbFallback')
-   }
-   throw e
+   if(e.message==='401')throw e
+   $('#dbConflict').hidden=false
+   $('#dbConflict').textContent=t('projectUnavailable')+' '+t(e.message)
+   return
  }
+ $('#choose').hidden=$('#export').hidden=false
+ $('#export').textContent=t(meta.db?'exportWithDB':'export')
+ $('#importDatabase').hidden=$('#dbArchiveHint').hidden=!!meta.conflict
  $('#export').disabled=false
  $('#importDatabase').disabled=!!meta.conflict
  $('#choose').disabled=false
@@ -870,8 +876,8 @@ $('#savePoint').onclick=()=>run(async()=>{
  await api('checkpoint',{rev:current.rev},label)
  await load();$('#changes').open=true;message(t('done'))
 })
-function params(){return {dbzip:pending.dbzip?'yes':'no',merge:pending.id||pending.dbzip?'no':$('#strategy').value,rev:current.rev,version:pending.id||'',sql:'no'}}
-function checklist(r,restoring=false,conflict=''){
+function params(){return {dbzip:pending.dbzip?'yes':'no',merge:pending.id||pending.dbzip?'no':$('#strategy').value,rev:pending.dbzip?(pending.rev||""):current.rev,db:pending.dbzip?metadata.db:"",version:pending.id||'',sql:'no'}}
+function checklist(r,restoring=false,conflict='',selectedDB=current?.db){
  const box=$('#checklist'),tech=$('#techBody')
  box.replaceChildren();tech.replaceChildren()
  const add=(text,kind='',target=box)=>{
@@ -896,7 +902,7 @@ function checklist(r,restoring=false,conflict=''){
  if(info.entry)detail(t('entryFile')+': '+info.entry)
  if(info.size)detail(t('unpacked')+': '+(info.size/1048576).toFixed(2)+' MiB')
  if(db){
-   add(dbLabel(current.db)+' — '+t(changed?'diffData':'sameData'),'dbStatus')
+   add(dbLabel(selectedDB)+' — '+t(changed?'diffData':'sameData'),'dbStatus')
    if(db.Rows?.length)detail(t('numericIDs'))
    for(const d of db.Rows||[])detail(d.Table+'   +'+d.Added+'   ~'+d.Changed+'   −'+d.Removed+'   ·   '+d.Keys.join(', '))
    if(db.Tables?.length)detail(t('insertDiff')+' — '+db.Tables.join(', '))
@@ -904,7 +910,7 @@ function checklist(r,restoring=false,conflict=''){
    if(changed&&conflict)add(t('conflictDB')+' · '+conflict,'warning')
    else if(changed)add(t(db.Only?(restoring?'restoreRisk':'dbReplace'):(restoring?'wrongBackupDB':'dbSkip')),'warning')
  }else if(r.sql)add(t('noTargetDB'),'warning')
- else if(current.db)add(dbLabel(current.db)+' — '+t(restoring?'withoutSQL':'zipWithoutSQL'),'dbStatus')
+ else if(selectedDB)add(dbLabel(selectedDB)+' — '+t(restoring?'withoutSQL':'zipWithoutSQL'),'dbStatus')
  if(info.prefix)detail(t('nested')+' — '+info.prefix)
  const config=(r.diff['~']||[]).filter(n=>/\/(\.env|\.htaccess|wp-config\.php|configuration\.php|database\.php|config\.php)$/i.test(n))
  if(config.length)add(t('modified')+' · '+config.slice(0,6).join(', '),'warning')
@@ -945,13 +951,14 @@ $('#copyError').onclick=async()=>{
  catch{const field=$('#manualError');field.value=diagnostic;field.hidden=false;field.select()}
 }
 async function check(data){
- if(!current)throw Error('409')
+ if(!current&&!data?.dbzip&&!pending?.dbzip)throw Error('409')
  if(data){reset();pending=data;$('#strategy').value='yes';$('#strategyBox').hidden=!!data.id||!!data.dbzip}
  digest=null
  $('#publish').disabled=true
  const r=await api('check',params(),pending.file||'')
+ if(pending.dbzip)pending.rev=r.rev
  digest={files:r.digest,database:r.database?.Only,both:r.database?.Both}
- checklist(r,!!pending.id,metadata.conflict)
+ checklist(r,!!pending.id,metadata.conflict,pending.dbzip?metadata.db:current?.db)
  pending.removed=r.diff['−']?.length||0
  $('#summaryBox').hidden=!r.summary
  $('#summaryBox').open=!!r.summary
@@ -1105,7 +1112,7 @@ function preferences(){
   mark('DNS',r.DNS)
   mark('HTTP '+(r.Health.HTTP||'—'),r.Health.HTTP>=200&&r.Health.HTTP<400)
   mark('SSL',r.Health.TLS==='ok')
-  if(current?.db)mark(dbLabel(current.db),!metadata.conflict)
+  if(current?.db)mark(dbLabel(pending?.dbzip?metadata.db:current?.db),!metadata.conflict)
   $('#ipInfo').textContent=(r.IP?'IP · '+r.IP+'  ':'')+(!r.DNS?t('dnsHelp'):'')
   $('#certBtn').hidden=r.SSL||!r.DNS
   $('#dbTools').hidden=!!metadata.db
@@ -1123,7 +1130,6 @@ async function applySetting(action,opts={},detail=''){
 }
 $('#certBtn').onclick=()=>applySetting('cert',{force:true})
 $('#purge').onclick=()=>applySetting('cache')
-$('#disconnectDB').onclick=()=>{if(!locked&&metadata.db){$('#db').value='';$('#db').onchange()}}
 $('#createLinked').onclick=$('#addDB').onclick=()=>applySetting('newDB',{},' · '+t('bindHint'))
 $('#task').onchange=()=>{$('#manualPrompt').hidden=true}
 function taskText(){
@@ -1171,7 +1177,7 @@ $('#cancel').onclick=reset
 function publishScope(scope){return run(async()=>{
  if(!digest?.[scope])return
  const files=scope!=='database',db=scope!=='files'
- const question=[files?t(!pending.id&&$('#strategy').value==='yes'?'mergeFiles':'confirm')+' '+$('#site').value+'?':t('keepFiles'),db?dbLabel(current.db)+' · '+t(pending.id?'restoreRisk':'confirmDB'):t('keepDB')]
+ const question=[files?t(!pending.id&&$('#strategy').value==='yes'?'mergeFiles':'confirm')+' '+$('#site').value+'?':t('keepFiles'),db?dbLabel(pending?.dbzip?metadata.db:current?.db)+' · '+t(pending.id?'restoreRisk':'confirmDB'):t('keepDB')]
  if(files&&pending.removed)question.unshift(t('removeAlert')+' · '+pending.removed)
  if(db&&metadata.conflict){message(t('conflictDB')+' · '+metadata.conflict,true);return}
  if(!await ask(pending.id?({files:'restoreFiles',database:'restoreDB',both:'restoreBoth'})[scope]:'publish',question.join('\n')))return

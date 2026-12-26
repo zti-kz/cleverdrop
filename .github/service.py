@@ -194,6 +194,9 @@ for domain in ["other.test","lesson.test"]:
     assert call("state"+q)["rev"]==rev
 print("Live merge, site identity, named checkpoint and restore OK")
 
+blocked=index.parent/'legacy:name.html'
+blocked.write_text('legacy')
+call('state'+q,code=422)
 db_archive=call('export'+q+'&dbzip=yes')
 with zipfile.ZipFile(io.BytesIO(db_archive)) as only:
     assert set(only.namelist())=={'PROJECT.md','database.sql'}
@@ -202,13 +205,15 @@ with zipfile.ZipFile(data,'w') as only:
     only.writestr('database.sql','CREATE TABLE lesson (id int); INSERT INTO lesson VALUES (123);')
     only.writestr('public_html/index.html','must not be applied')
 payload=data.getvalue()
-params=q+'&dbzip=yes&rev='+call('state'+q)['rev']
+params=q+'&dbzip=yes&db=cdstudent_db'
 review=call('check'+params,payload)
-assert not review['diff']
+assert review['diff']=={'~':['database.sql']}
+params+='&rev='+review['rev']
 call('publish'+params+'&sql=yes&scope=both',payload,code=412)
 original=index.read_bytes()
 call('publish'+params+'&sql=yes&scope=database&digest='+review['database']['Only'],payload)
-assert index.read_bytes()==original
+assert index.read_bytes()==original and blocked.read_text()=="legacy"
+blocked.unlink()
 # Real MariaDB export above the former 64 MiB limit on the disposable runner.
 import subprocess
 subprocess.run(['mariadb','cdstudent_db','-e',

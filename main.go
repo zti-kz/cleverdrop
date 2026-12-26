@@ -8,6 +8,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -533,9 +534,10 @@ func readRenewal() *renewalReport {
 func main() {
 	if len(os.Args) >= 4 && os.Args[1] == "worker" {
 		if err := work(os.Args[2], os.Args[3]); err != nil {
-			if err == tooBig {
+			if errors.Is(err, tooBig) {
 				os.Exit(2)
 			}
+			log.Printf("worker %s: %v", os.Args[2], err)
 			os.Exit(1)
 		}
 		return

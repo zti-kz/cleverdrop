@@ -35,8 +35,11 @@ type manifest struct {
 }
 
 func (m *manifest) add(n string, r io.Reader, out io.Writer) error {
-	if !safe(n) || len(m.Hashes) >= fileLimit {
-		return invalid
+	if !safe(n) {
+		return errors.New("unsupported archive path")
+	}
+	if len(m.Hashes) >= fileLimit {
+		return tooBig
 	}
 	if _, ok := m.Hashes[n]; ok {
 		return invalid
@@ -257,7 +260,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		defer dispose(backup)
 	}
 	var baseline *siteHealth
-	if mode == "publish" && q.Get("version") == "" {
+	if !dbZIP && mode == "publish" && q.Get("version") == "" {
 		baseline = probeSite(p, "", invalid)
 	}
 	var old manifest
@@ -266,6 +269,33 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		e = exportDBZip(backup, p)
 		if e != nil && !errors.Is(e, tooBig) {
 			e = dbError
+		}
+	} else if dbZIP {
+		stage("dumping")
+		if q.Get("db") != p.DB {
+			fail(409)
+			return
+		}
+		old.Hashes = site{}
+		var sql []byte
+		sql, e = dump(p.DB)
+		if e != nil && !errors.Is(e, tooBig) {
+			e = dbError
+		}
+		if e == nil {
+			old.originalSQL = sql
+			e = old.add(dumpName, bytes.NewReader(sql), io.Discard)
+		}
+		if e == nil && backup != nil {
+			z := zip.NewWriter(backup)
+			var target io.Writer
+			target, e = z.Create(dumpName)
+			if e == nil {
+				_, e = target.Write(sql)
+			}
+			if closeErr := z.Close(); e == nil {
+				e = closeErr
+			}
 		}
 	} else {
 		old, e = p.capture(backup, stage, mode == "check")
@@ -300,7 +330,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		answer(w, map[string]any{"rev": rev, "db": p.DB, "history": hist, "files": len(old.Hashes), "overview": overview(old.Hashes), "bytes": old.Size})
 		return
 	}
-	if r.Method != "POST" || q.Get("rev") != rev {
+	if r.Method != "POST" || q.Get("rev") != rev && !(dbZIP && mode == "check" && q.Get("rev") == "") {
 		fail(409)
 		return
 	}
@@ -429,8 +459,25 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 			return
 		}
 		id := time.Now().UTC().Format("20060102T150405.000000000") + "-" + p.DB + ".zip"
-		if backup.Sync() != nil || os.Rename(backup.Name(), filepath.Join(p.dir(), id)) != nil {
+		destination := p.dir()
+		if dbZIP {
+			destination = filepath.Join(destination, "database-backups")
+			if os.MkdirAll(destination, 0700) != nil {
+				fail(507)
+				return
+			}
+		}
+		if backup.Sync() != nil || os.Rename(backup.Name(), filepath.Join(destination, id)) != nil {
 			fail(507)
+			return
+		}
+		if dbZIP {
+			if e = deployDatabase(p.DB, sql, func() error { return nil }); e != nil {
+				log.Printf("database deploy %s %T", p.Domain, e)
+				fail(424)
+				return
+			}
+			answer(w, map[string]bool{"ok": true})
 			return
 		}
 		before, logErr := errorTail(p)
@@ -478,7 +525,7 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 		}
 		log.Print("published ", p.User, " ", p.Domain, " sql=", withDB)
 	}
-	answer(w, map[string]any{"summary": summary, "fileDetails": fileSummary(diff, old, next, ranges), "diff": diff, "digest": digest, "sql": len(sql) > 0, "database": database, "review": info, "lint": lint, "health": health})
+	answer(w, map[string]any{"rev": rev, "summary": summary, "fileDetails": fileSummary(diff, old, next, ranges), "diff": diff, "digest": digest, "sql": len(sql) > 0, "database": database, "review": info, "lint": lint, "health": health})
 }
 
 func (p project) prune(hist []version) {
