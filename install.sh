@@ -20,9 +20,9 @@ for n in "$host" "$panel"; do [[ $n =~ ^[a-z0-9][a-z0-9.-]+\.[a-z0-9-]+$ ]] || f
 [[ $port =~ ^[0-9]+$ ]] || fail 'Invalid panel port'
 getent hosts "$host" >/dev/null || fail 'Configure DNS first'
 owner=$(v-search-domain-owner "$host" web || true)
-admin=${CD_ADMIN:-admin}
+admin=$(python3 -I deploy/install_check.py admin "$owner")
+echo "HestiaCP: $admin · $host"
 [[ $admin =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] || fail 'Invalid owner'
-v-list-user "$admin" json | python3 -c 'import sys,json; u=json.load(sys.stdin)[sys.argv[1]]; assert u["ROLE"]=="admin" and u["SUSPENDED"]=="no"' "$admin"
 [[ -z $owner || $owner == "$admin" ]] || fail "Domain belongs to $owner"
 dir="/home/$admin/web/$host"
 if [[ ${CD_FRESH_ONLY:-} == 1 && ( -n $owner || -e $dir || -L $dir ) ]];then fail 'Panel install requires a free domain';fi
@@ -60,14 +60,15 @@ fi
 CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$tmp/cleverdrop" .
 echo "Panel https://$panel:$port  →  CleverDrop https://$host"
 if [[ -n $owner ]];then
-  v-list-web-domains "$admin" json | python3 -c 'import json,sys; d=json.load(sys.stdin)[sys.argv[1]]; assert d["DOCUMENT_ROOT"].rstrip("/")==sys.argv[2]+"/public_html" and d["SUSPENDED"]=="no"' "$host" "$dir"
+  python3 -I deploy/install_check.py root "$admin" "$host"
   [[ $(realpath "$dir/public_html") == "$dir/public_html" && -d $dir/public_html ]] || fail 'Unsupported web root'
   if [[ -z ${update:-} ]];then echo 'Existing public_html will be archived and cleared. Databases stay unchanged.';fi
 fi
 read -rp "Type $host to continue: " ok
 [[ $ok == "$host" ]] || fail 'Cancelled'
 if [[ -z $owner ]];then v-add-web-domain "$admin" "$host"; fi
-if ! v-list-web-domains "$admin" json | python3 -c 'import sys,json; sys.exit(json.load(sys.stdin)[sys.argv[1]]["SSL"]!="yes")' "$host"; then
+ssl=$(python3 -I deploy/install_check.py ssl "$admin" "$host")
+if [[ $ssl == no ]]; then
   v-add-letsencrypt-domain "$admin" "$host"
 fi
 id cleverdrop >/dev/null 2>&1 || useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin cleverdrop
@@ -106,7 +107,7 @@ umask 022
 v-change-web-domain-proxy-tpl "$admin" "$host" cleverdrop
 nginx -t
 systemctl reload nginx
-ip=$(v-list-web-domains "$admin" json | python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]]["IP"])' "$host")
+ip=$(python3 -I deploy/install_check.py ip "$admin" "$host")
 # Read the entire response before matching. An early grep exit breaks curl under pipefail.
 verify_proxy() {
   local page="$tmp/proxy.html" version

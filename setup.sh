@@ -65,8 +65,7 @@ cd "$tmp/src"
 export GOMEMLIMIT=230MiB GOMAXPROCS=1 GOGC=40
 if [[ ${1:-} == panel-enable ]]; then
   [[ ! -e $cfg/server && -n ${2:-} ]] || fail 'Use update for existing installations or provide a free domain'
-  admin=${CD_ADMIN:-admin}
-  /usr/local/hestia/bin/v-list-user "$admin" json | python3 -c 'import sys,json; u=json.load(sys.stdin)[sys.argv[1]]; assert u["ROLE"]=="admin" and u["SUSPENDED"]=="no"' "$admin"
+  admin=$(python3 -I deploy/install_check.py admin)
   bash deploy/enable-panel.sh "$2" "$admin"
 elif [[ ${1:-} == panel-install ]]; then
   [[ ! -e $cfg/server && ${CD_FRESH_ONLY:-} == 1 ]] || fail 'Requires panel bootstrap'
