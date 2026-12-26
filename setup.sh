@@ -5,16 +5,26 @@ cfg=/etc/cleverdrop
 case ${1:-install} in
   status) systemctl --no-pager status cleverdrop cleverdrop-agent; exit ;;
   logs) journalctl --no-pager -u cleverdrop -u cleverdrop-agent -n 80; exit ;;
+  sessions) exec /usr/bin/python3 -I /opt/cleverdrop/sessions.py "${2:-status}" ;;
   repair)
     [[ $EUID == 0 && -s $cfg/server ]] || fail 'Run as root on an installed server'
     exec 9>/run/cleverdrop-install.lock
     flock -n 9 || fail 'Installation already running'
-    python3 -I /opt/cleverdrop/repair.py repair
+    result=0
+    python3 -I /opt/cleverdrop/repair.py repair || result=1
+    python3 -I /opt/cleverdrop/panel_tls.py repair || result=1
+    if (( result )); then exit 1; fi
     exec 9>&-
     exec /usr/local/bin/cleverdrop doctor ;;
   doctor)
     [[ $EUID == 0 ]] || fail 'Run as root'
     failures=0
+    if [[ -f /opt/cleverdrop/sessions.py ]]; then
+      python3 -I /opt/cleverdrop/sessions.py status || failures=$((failures+1))
+    fi
+    if [[ -f /opt/cleverdrop/panel_tls.py ]]; then
+      python3 -I /opt/cleverdrop/panel_tls.py check || failures=$((failures+1))
+    fi
     if [[ -f /opt/cleverdrop/repair.py ]]; then
       python3 -I /opt/cleverdrop/repair.py doctor || failures=$((failures+1))
     fi
@@ -48,7 +58,7 @@ case ${1:-install} in
   version) cat /opt/cleverdrop/VERSION; exit ;;
   update) [[ -s $cfg/server ]] || fail 'CleverDrop configuration not found';;
   install|panel-install|panel-enable) ;;
-  *) fail 'Usage: cleverdrop [install|update|version|doctor|repair|status|logs|ssh-check|panel-enable DOMAIN]' ;;
+  *) fail 'Usage: cleverdrop [install|update|version|doctor|repair|sessions|status|logs|ssh-check|panel-enable DOMAIN]' ;;
 esac
 [[ $EUID == 0 && -s /etc/hestiacp/hestia.conf ]] || fail 'Run as root on HestiaCP'
 bootstrap=()

@@ -5,6 +5,7 @@ H=/usr/local/hestia
 export PATH="$H/bin:/usr/local/go/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 fail(){ echo "$*" >&2; exit 1; }
 [[ $EUID == 0 && -f /etc/hestiacp/hestia.conf ]] || fail 'Run as root on HestiaCP'
+python3 -I deploy/sessions.py status
 python3 -I deploy/repair.py dependencies
 for tool in python3 openssl curl nginx systemctl mariadb mariadb-dump v-list-user v-search-domain-owner v-change-web-domain-proxy-tpl; do command -v "$tool" >/dev/null || fail "Missing $tool"; done
 getent passwd hestiaweb >/dev/null || fail 'Panel user hestiaweb missing'
@@ -65,13 +66,22 @@ if [[ -n $owner ]];then
   [[ $(realpath "$dir/public_html") == "$dir/public_html" && -d $dir/public_html ]] || fail 'Unsupported web root'
   if [[ -z ${update:-} ]];then echo 'Existing public_html will be archived and cleared. Databases stay unchanged.';fi
 fi
+echo "Panel TLS: $panel:$port. If untrusted, HestiaCP may restart panel, mail and FTP."
 read -rp "Type $host to continue: " ok
 [[ $ok == "$host" ]] || fail 'Cancelled'
+sessions=no
+if [[ -z ${update:-} && -t 0 && ! -e /etc/cron.d/home-php-sessions ]]; then
+  echo 'Очистка /home/*/tmp/sess_* в 03:17: файлы без изменений больше 24 часов. Возможен выход из долгих сеансов.'
+  read -rp 'Включить ежедневную очистку PHP-сессий всех пользователей? [y/N] ' sessions || sessions=no
+fi
 python3 -I deploy/repair.py php
 if [[ -z $owner ]];then v-add-web-domain "$admin" "$host"; fi
 ssl=$(python3 -I deploy/install_check.py ssl "$admin" "$host")
 if [[ $ssl == no ]]; then
   v-add-letsencrypt-domain "$admin" "$host"
+fi
+if ! python3 -I deploy/panel_tls.py "$panel" "$port" "$admin"; then
+  echo "WARNING: Panel HTTPS requires attention. Check DNS and certificate for $panel, then run cleverdrop repair." >&2
 fi
 id cleverdrop >/dev/null 2>&1 || useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin cleverdrop
 [[ $(id -u cleverdrop) -lt 1000 && $(id -u cleverdrop) -ne 0 ]] || fail 'Reserved service username already used'
@@ -90,6 +100,8 @@ install -m 640 -o root -g hestiaweb "$tmp/modal.php" "$H/web/cleverdrop/modal.ph
 install -m 640 -o root -g hestiaweb "$tmp/index.php" "$H/web/cleverdrop/index.php"
 install -m 755 "$tmp/cleverdrop" /opt/cleverdrop/cleverdrop
 install -m 644 deploy/cleverdrop.*tpl "$H/data/templates/web/nginx/"
+install -m 644 deploy/sessions.py /opt/cleverdrop/sessions.py
+install -m 644 deploy/cleverdrop-sessions.timer /etc/systemd/system/
 install -m 644 deploy/*.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable cleverdrop-agent cleverdrop
@@ -128,11 +140,15 @@ if [[ -n $owner && -z ${update:-} ]]; then
   runuser -u "$admin" -- find "$dir/public_html" -xdev -mindepth 1 -delete
 fi
 printf '%s\n' "$admin" > "$cfg/admin"
+install -m 644 deploy/panel_tls.py /opt/cleverdrop/panel_tls.py
 install -m 644 deploy/repair.py /opt/cleverdrop/repair.py
 install -m 644 deploy/ssh_check.py /opt/cleverdrop/ssh_check.py
 install -m 755 setup.sh /usr/local/bin/cleverdrop
 install -m 644 VERSION /opt/cleverdrop/VERSION
 bash deploy/enable-panel.sh "$host" "$admin"
+case "$sessions" in
+  y|Y|yes|Yes|да|Да) python3 -I /opt/cleverdrop/sessions.py enable || echo 'Session timer not enabled' >&2 ;;
+esac
 if [[ -f /etc/nginx/conf.d/phpmyadmin.inc ]]; then
   code=$(curl --resolve "$host:443:$ip" --max-time 10 -sS -o /dev/null -w '%{http_code}' "https://$host/$pma/") || code=000
   echo "phpMyAdmin HTTPS: $code"

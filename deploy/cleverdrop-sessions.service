@@ -1,0 +1,12 @@
+[Unit]
+Description=CleverDrop expired PHP session cleanup
+ConditionPathExists=!/etc/cron.d/home-php-sessions
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/cleverdrop/sessions.py clean
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
