@@ -5,6 +5,7 @@ H=/usr/local/hestia
 export PATH="$H/bin:/usr/local/go/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 fail(){ echo "$*" >&2; exit 1; }
 [[ $EUID == 0 && -f /etc/hestiacp/hestia.conf ]] || fail 'Run as root on HestiaCP'
+python3 -I deploy/repair.py dependencies
 for tool in python3 openssl curl nginx systemctl mariadb mariadb-dump v-list-user v-search-domain-owner v-change-web-domain-proxy-tpl; do command -v "$tool" >/dev/null || fail "Missing $tool"; done
 getent passwd hestiaweb >/dev/null || fail 'Panel user hestiaweb missing'
 mariadb --no-defaults -uroot --socket=/run/mysqld/mysqld.sock -e 'SELECT VERSION()'
@@ -66,6 +67,7 @@ if [[ -n $owner ]];then
 fi
 read -rp "Type $host to continue: " ok
 [[ $ok == "$host" ]] || fail 'Cancelled'
+python3 -I deploy/repair.py php
 if [[ -z $owner ]];then v-add-web-domain "$admin" "$host"; fi
 ssl=$(python3 -I deploy/install_check.py ssl "$admin" "$host")
 if [[ $ssl == no ]]; then
@@ -116,11 +118,17 @@ verify_proxy() {
   grep -Fq 'CleverDrop for HestiaCP' "$page" &&
     grep -Fq ">$version</a> · <span data-i=\"installed\">" "$page"
 }
-verify_proxy || fail 'HTTPS verification failed. Check the domain, certificate and proxy response. CLI and VERSION were not updated.'
+verified=0
+for delay in 1 2 4; do
+  if verify_proxy; then verified=1; break; fi
+  sleep "$delay"
+done
+[[ ${verified:-} == 1 ]] || verify_proxy || fail 'HTTPS verification failed. Check the domain, certificate and proxy response. CLI and VERSION were not updated.'
 if [[ -n $owner && -z ${update:-} ]]; then
   runuser -u "$admin" -- find "$dir/public_html" -xdev -mindepth 1 -delete
 fi
 printf '%s\n' "$admin" > "$cfg/admin"
+install -m 644 deploy/repair.py /opt/cleverdrop/repair.py
 install -m 644 deploy/ssh_check.py /opt/cleverdrop/ssh_check.py
 install -m 755 setup.sh /usr/local/bin/cleverdrop
 install -m 644 VERSION /opt/cleverdrop/VERSION

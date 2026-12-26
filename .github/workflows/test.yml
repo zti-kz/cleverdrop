@@ -13,7 +13,7 @@ jobs:
           cache: false
       - run: go test -race ./...
       - run: go vet ./...
-      - run: python3 .github/auto.py && python3 .github/install_check.py
+      - run: python3 .github/auto.py && python3 .github/install_check.py && python3 .github/repair_test.py
       - run: bash .github/build-env.sh && php -l deploy/shortcut.php
       - run: python3 .github/ssh_check.py && php -l deploy/admin.php && python3 .github/panel.py && bash -n deploy/enable-panel.sh && bash -n deploy/panel-job.sh
       - uses: actions/setup-node@v4
