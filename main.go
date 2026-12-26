@@ -188,19 +188,32 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	var users []string
 	var contact string
-	if actor != user || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
+	if actor != user || mode == "panel-log" || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
 		if s.demo && user != actor {
 			fail(403)
 			return
 		}
 		if !s.demo {
 			var err error
-			users, contact, err = allowed(actor, user, mode == "sites")
+			users, contact, err = allowed(actor, user, mode == "sites" || mode == "panel-log")
 			if err != nil {
 				fail(403)
 				return
 			}
 		}
+	}
+	if mode == "panel-log" {
+		if post || s.demo || actor != user || actor != os.Getenv("CD_ADMIN") || len(users) == 0 {
+			fail(403)
+			return
+		}
+		events, err := panelEvents(r.Context())
+		if err != nil {
+			fail(503)
+			return
+		}
+		answer(w, events)
+		return
 	}
 	lane.Lock()
 	defer lane.Unlock()

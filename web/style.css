@@ -255,3 +255,5 @@ body.busy #decision button{opacity:1}
 #releases h3{margin:14px 0 8px}
 
 #tlsNotice{padding:14px 18px;background:#3b3022;border-left:3px solid #f6b34c;color:#ffdb9e;margin-bottom:18px;overflow-wrap:anywhere}
+
+#panelEvents{max-height:240px;overflow:auto;padding:10px;background:#222;font-size:13px}

@@ -1,5 +1,16 @@
 const $=s=>document.querySelector(s)
 const strings={
+updateNotes:['Журнал обновления для администратора и повторная проверка при смене версии.','Әкімшіге арналған жаңарту журналы және нұсқа өзгергенде қайта тексеру.','Admin update log and release recheck when the version changes.'],
+updateLog:['Журнал обновления','Жаңарту журналы','Update log'],
+updateChanged:['Версия изменилась. Проверьте новый релиз и подтвердите обновление.','Нұсқа өзгерді. Жаңа нұсқаны тексеріп, жаңартуды растаңыз.','Release changed. Review and confirm the new version.'],
+updateStarted:['Проверка началась','Тексеру басталды','Check started'],
+updateEnded:['Служба завершила работу','Қызмет аяқталды','Service finished'],
+updateFailed:['Служба сообщила об ошибке','Қызмет қате туралы хабарлады','Service failed'],
+updateDisk:['Недостаточно места','Бос орын жеткіліксіз','Disk full'],
+updateNetwork:['Нет связи с GitHub','GitHub қолжетімсіз','GitHub unreachable'],
+updateRefreshFailed:['Не удалось получить список версий','Нұсқалар тізімі алынбады','Release lookup failed'],
+updateSame:['Версия уже установлена','Нұсқа орнатылған','Already installed'],
+updateInstalling:['Началась установка','Орнату басталды','Installation started'],
 renewalRelease:["Автопродление HTTPS панели и предупреждение за 14 дней.","Панель сертификатын автоматты жаңарту және 14 күн бұрын ескерту.","Panel certificate renewal with a 14-day warning."],
 sessionMaintenance:["Контроль inode и свободного места, ежедневная очистка старых PHP-сессий по выбору администратора.","Inode пен бос орынды бақылау, әкімші таңдауы бойынша ескі PHP сессияларын күнделікті тазалау.","Disk and inode monitoring with optional daily cleanup of old PHP sessions."],
 panelTLS:["Установка сертификата домена для панели HestiaCP с проверкой и восстановлением прежних файлов при ошибке.","HestiaCP панеліне домен сертификатын орнату, тексеру және қате болса бұрынғы файлдарды қайтару.","Install and verify the HestiaCP hostname certificate with rollback on failure."],
@@ -426,7 +437,29 @@ function releaseOrder(a,b){
  return 0
 }
 let historyRequest=0
+function resetPanelLog(){
+ $('#panelEvents').hidden=true
+ $('#panelEvents').textContent=''
+}
+$('#panelLog').onclick=async()=>{
+ const box=$('#panelEvents'),btn=$('#panelLog'),seq=historyRequest
+ if(!box.hidden){resetPanelLog();return}
+ btn.disabled=true
+ try{
+   const events=await api('panel-log')
+   if(seq!==historyRequest||btn.hidden)return
+   box.textContent=events.length?'cleverdrop-panel.service':t('emptyLog')
+   for(const event of events){
+     const line=document.createElement('p')
+     line.textContent=new Date(event.At).toLocaleString(document.documentElement.lang)+' · '+t(event.Code)
+     box.append(line)
+   }
+   box.hidden=false
+ }catch{if(seq===historyRequest&&!btn.hidden){box.textContent=t('error');box.hidden=false}}
+ finally{btn.disabled=false}
+}
 async function refreshHistory(){
+ resetPanelLog()
  const seq=++historyRequest
  const current=$('#localHistory article a').textContent
  const link=$('#adminUpdate'),state=$('#releaseState'),list=$('#githubHistory')
@@ -536,6 +569,8 @@ async function sites(preferred,target=$('#owner').value){
  reset();current=null;$('#project').hidden=true
  $('#siteBox').hidden=$('#dbBox').hidden=true
  $('#adminUpdate').hidden=true
+ resetPanelLog()
+ $('#panelLog').hidden=!c.PanelManage
  if(c.PanelManage)$('#adminUpdate').href=c.PanelManage
  else $('#adminUpdate').removeAttribute('href')
  document.body.classList.remove('signed-out');$('#welcome').hidden=true;$('#dashboard').hidden=false
