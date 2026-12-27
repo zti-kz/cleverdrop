@@ -105,7 +105,7 @@ for _ in range(30):
         break
 else:
     raise AssertionError(report)
-assert "cleverdrop.service В· active" in report["lines"],report
+assert "cleverdrop.service · active" in report["lines"],report
 assert call("sites")["PanelManage"]=="https://drop.test:8083/cleverdrop-admin/index.php"
 call("ai-maintenance",b'{"task":"Check the server"}',code=412)
 switched=call("sites?owner=cdstudent")
