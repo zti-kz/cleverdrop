@@ -85,6 +85,15 @@ func work(mode, dir string) error {
 	if !info.IsDir() {
 		return errors.New("public_html is not a directory or is a symbolic link")
 	}
+	if mode == "ai-new" {
+		return aiNew(root, os.Stdin)
+	}
+	if mode == "ai-list" {
+		return aiList(root, os.Stdout)
+	}
+	if mode == "ai-read" {
+		return aiRead(root, os.Stdin, os.Stdout)
+	}
 	if mode == "lines" {
 		return lineReview(root, os.Stdin, os.Stdout)
 	}

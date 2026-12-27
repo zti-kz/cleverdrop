@@ -85,6 +85,18 @@ versionName:['Название версии','Нұсқа атауы','Version na
 saveDBPoint:['Сохранить версию базы','Дерекқор нұсқасын сақтау','Save database version'],
 dbVersions:['Версии базы','Дерекқор нұсқалары','Database versions'],
 independentDBRelease:['Импорт базы работает независимо от файлов сайта.','Дерекқор импорты сайт файлдарына тәуелсіз.','Database import works independently of site files.'],
+aiRelease:['Личный OpenAI, предложения правок, быстрый переход в HestiaCP и журнал ошибок сайта.','Жеке OpenAI, өзгерістер ұсыныстары, HestiaCP және сайт қателері журналы.','Personal OpenAI, proposed edits, HestiaCP shortcut, and site error log.'],
+aiChat:['Чат с ИИ','AI чаты','AI chat'],
+aiConnectHint:['Подключите свой API-ключ OpenAI. Запросы оплачиваются вашим API-проектом.','Өзіңіздің OpenAI API кілтіңізді қосыңыз.','Connect your own OpenAI API key. Your API project pays for requests.'],
+aiGetKey:['Создать ключ OpenAI ↗','OpenAI кілтін жасау ↗','Create OpenAI key ↗'],
+aiKeyLabel:['API-ключ','API кілті','API key'],
+aiConnectButton:['Проверить и сохранить','Тексеру және сақтау','Verify and save'],
+aiTaskLabel:['Что изменить на сайте?','Сайтта нені өзгерту керек?','What should change on the site?'],
+aiSendHint:['OpenAI получит задачу и список файлов сайта. ИИ сам выберет нужные файлы и предложит правки.','Тапсырма мен файлдар тізімі OpenAI қызметіне жіберіледі. AI қажетті файлдарды таңдайды.','OpenAI receives your task and the list of site files. It selects which files to read and proposes edits.'],
+aiPropose:['Предложить правки','Өзгерістерді ұсыну','Propose edits'],
+aiDisconnect:['Отключить ключ','Кілтті ажырату','Disconnect key'],
+aiNoChanges:['ИИ не предложил изменений. Уточните задачу.','AI өзгеріс ұсынбады.','No edits proposed. Refine the task.'],
+aiFailed:['Запрос не выполнен. Проверьте ключ, баланс и выбранные файлы.','Сұрау орындалмады. Кілтті, балансты және файлдарды тексеріңіз.','Request failed. Check your key, balance, and selected files.'],
 filenameRelease:['Показ папки с неподдерживаемой кодировкой имён.','Атаулар кодтауы қолдау таппайтын қалтаны көрсету.','Show the folder containing filenames with unsupported encoding.'],
 filenameEncoding:['В папке {folder} есть файлы со старой кодировкой имён. Откройте «Файлы», чтобы проверить папку.','{folder} қалтасында атаулары ескі кодтаудағы файлдар бар. Қалтаны «Файлдар» бөлімінен тексеріңіз.','Some filenames in {folder} use an unsupported encoding. Open Files to inspect the folder.'],
 projectUnavailable:['Общий ZIP сайта недоступен.','Сайттың толық ZIP архиві қолжетімсіз.','The full site ZIP is unavailable.'],
@@ -401,7 +413,7 @@ async function run(fn){
    $('#publish').disabled=$('#publishDB').disabled=$('#publishBoth').disabled=true
    if(e.message==='401'){
      document.body.classList.add('signed-out');$('#welcome').hidden=false
-     $('#maintenanceOpen').hidden=$('#returnAdmin').hidden=$('#adminUpdate').hidden=$('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
+     $('#hestiaAdmin').hidden=$('#maintenanceOpen').hidden=$('#returnAdmin').hidden=$('#adminUpdate').hidden=$('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
      message('')
    }else message(t(e.message),true)
  }finally{setBusy(false)}
@@ -654,6 +666,11 @@ function accountButtons(){
 }
 $('#returnAdmin').title=$('#returnAdmin').ariaLabel=t('returnAdmin')
 $('#returnAdmin').onclick=()=>run(()=>sites(undefined,signedInAs))
+$('#hestiaAdmin').title='HestiaCP'
+$('#hestiaAdmin').onclick=()=>{
+ const panel=$('#hestiaAdmin').dataset.panel
+ if(panel&&!$('#hestiaAdmin').hidden)window.open(panel,'_blank','noopener,noreferrer')
+}
 $('#accountSearch').placeholder=$('#accountSearch').ariaLabel=t('findAccount')
 $('#accountSearch').oninput=accountButtons
 $('#accountSearch').onkeydown=e=>{
@@ -677,6 +694,9 @@ async function sites(preferred,target=$('#owner').value){
  $('#siteBox').hidden=$('#dbBox').hidden=true
  $('#adminUpdate').hidden=true
  resetPanelLog()
+ const hestia=$('#hestiaAdmin')
+ hestia.hidden=!c.PanelManage
+ hestia.dataset.panel=c.PanelManage?new URL('/',c.PanelManage).href:''
  $('#maintenanceOpen').hidden=$('#panelLog').hidden=!c.PanelManage
  if(c.PanelManage)$('#adminUpdate').href=c.PanelManage
  else $('#adminUpdate').removeAttribute('href')
@@ -753,7 +773,7 @@ $('#summaryLog').onclick=async()=>{
  try{await navigator.clipboard.writeText(text);$('#logs').close();message(t('errorCopied'))}catch{field.select()}
 }
 $('#errors').onclick=()=>run(async()=>{
- $('#preferences').close()
+ if($('#preferences').open)$('#preferences').close()
  const result=await api('logs')
  $('#logDomain').textContent=$('#site').value+' · '+t('logNote')
  $('#logText').textContent=result.lines||t('emptyLog')
@@ -771,6 +791,7 @@ async function load(){
  $('#versions').replaceChildren()
  $('#info').textContent=t('files')
  $('#choose').hidden=$('#export').hidden=$('#importDatabase').hidden=$('#dbArchiveHint').hidden=true
+ $('#openAIChat').hidden=true
  $('#choose').disabled=true
  $('#dbManagement').hidden=true
  $('#downloadDatabase').hidden=$('#dbVersions').hidden=$('#saveDBPoint').hidden=true
@@ -814,6 +835,7 @@ async function load(){
    $('#dbConflict').textContent=t('projectUnavailable')+' '+(e.folder?t('filenameEncoding').replace('{folder}',()=>e.folder):t(e.message))
    return
  }
+ $('#openAIChat').hidden=$('#files').hidden||!$('#returnAdmin').hidden
  $('#choose').hidden=$('#export').hidden=false
  $('#export').textContent=t(meta.db?'exportWithDB':'export')
  $('#importDatabase').hidden=$('#dbArchiveHint').hidden=!meta.db||$('#files').hidden||!!meta.conflict
@@ -907,7 +929,7 @@ $('#savePoint').onclick=()=>run(async()=>{
  await api('checkpoint',{rev:current.rev},label)
  await load();$('#changes').open=true;message(t('done'))
 })
-function params(){return {dbzip:pending.dbzip?'yes':'no',merge:pending.id||pending.dbzip?'no':$('#strategy').value,rev:pending.dbzip?(pending.rev||""):current.rev,db:pending.dbzip?metadata.db:"",version:pending.id||'',sql:'no'}}
+function params(){return {dbzip:pending.dbzip?'yes':'no',merge:pending.ai?'yes':pending.id||pending.dbzip?'no':$('#strategy').value,rev:pending.dbzip?(pending.rev||""):current.rev,db:pending.dbzip?metadata.db:"",version:pending.id||'',sql:'no'}}
 function checklist(r,restoring=false,conflict='',selectedDB=current?.db){
  const box=$('#checklist'),tech=$('#techBody')
  box.replaceChildren();tech.replaceChildren()
@@ -983,7 +1005,7 @@ $('#copyError').onclick=async()=>{
 }
 async function check(data){
  if(!current&&!data?.dbzip&&!pending?.dbzip)throw Error('409')
- if(data){reset();pending=data;$('#strategy').value='yes';$('#strategyBox').hidden=!!data.id||!!data.dbzip}
+ if(data){reset();pending=data;$('#strategy').value='yes';$('#strategyBox').hidden=!!data.id||!!data.dbzip||!!data.ai}
  digest=null
  $('#publish').disabled=true
  const r=await api('check',params(),pending.file||'')
@@ -1021,6 +1043,47 @@ async function check(data){
  $('#changes').open=false
  $('#review').hidden=false
  $('#review').scrollIntoView({block:'nearest'})
+}
+async function refreshAI(){
+ const {connected}=await api('ai-key')
+ $('#aiConnect').hidden=connected
+ $('#aiWork').hidden=!connected
+ if(connected){
+   $('#aiTarget').textContent=$('#site').value
+ }
+}
+async function aiAction(fn){
+ const box=$('#internalAI')
+ box.inert=true
+ $('#aiStatus').textContent=t('wait')
+ try{await fn();if(box.open&&$('#aiStatus').textContent===t('wait'))$('#aiStatus').textContent=''}
+ catch{$('#aiStatus').textContent=t('aiFailed')}
+ finally{box.inert=false;$('#personalAIKey').value=''}
+}
+$('#openAIChat').onclick=()=>{
+ $('#aiTaskText').value=''
+ $('#aiConnect').hidden=$('#aiWork').hidden=true
+ $('#internalAI').showModal()
+ aiAction(refreshAI)
+}
+$('#saveAIKey').onclick=()=>aiAction(async()=>{
+ await api('ai-key',{},JSON.stringify({key:$('#personalAIKey').value}))
+ await refreshAI()
+})
+$('#disconnectAI').onclick=()=>aiAction(async()=>{
+ await api('ai-key',{},JSON.stringify({disconnect:true}))
+ await refreshAI()
+})
+$('#askAI').onclick=()=>{
+ if(!$('#aiTaskText').value.trim())return
+ aiAction(async()=>{
+   const response=await fetch(url('ai-edit'),{method:'POST',headers:{'X-CleverDrop':'1'},body:JSON.stringify({task:$('#aiTaskText').value})})
+   if(response.status===204){$('#aiStatus').textContent=t('aiNoChanges');return}
+   if(!response.ok)throw Error()
+   const file=await response.blob()
+   $('#internalAI').close()
+   await run(()=>check({file,name:'AI.zip',ai:true}))
+ })
 }
 $('#strategy').onchange=()=>run(()=>check())
 const buttonAction=(action,options={},site=$('#site').value)=>api('manage',{site},JSON.stringify({action,...options}))

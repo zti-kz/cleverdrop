@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg?v=9"><link rel="stylesheet" href="/style.css?v=121"><link rel="stylesheet" href="/course.css?v=3"></head>
+<title>CleverDrop for HestiaCP</title><link rel="icon" href="/logo.svg?v=9"><link rel="stylesheet" href="/style.css?v=1200"><link rel="stylesheet" href="/course.css?v=3"></head>
 <body><header><nav>
 <div class="brand"><img src="/logo.svg?v=9" width="34" height="34" alt="CleverDrop"><span aria-hidden="true">CleverDrop</span></div><span id="user"></span>
-<div class="tools"><button id="returnAdmin" hidden type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l5 4 4-7 4 7 5-4-2 10H5zM6 20h12"/><circle cx="3" cy="6" r="1"/><circle cx="12" cy="3" r="1"/><circle cx="21" cy="6" r="1"/></svg></button><button id="files" class="primary" hidden data-i="manager"></button><button id="study" hidden></button><button id="maintenanceOpen" hidden data-i="maintenanceTitle"></button><button id="updates" aria-haspopup="dialog" aria-controls="releases"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6m3-4v5l3 2"/></svg></button><select id="lang" aria-label="Language"><option>RU</option><option>KK</option><option>EN</option></select>
+<div class="tools"><button id="returnAdmin" hidden type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l5 4 4-7 4 7 5-4-2 10H5zM6 20h12"/><circle cx="3" cy="6" r="1"/><circle cx="12" cy="3" r="1"/><circle cx="21" cy="6" r="1"/></svg></button><button id="files" class="primary" hidden data-i="manager"></button><button id="study" hidden></button><button id="hestiaAdmin" type="button" hidden aria-label="HestiaCP"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 20V4m0 12c2-6 5-8 8-7 3 1 1 7 3 10 1 1 2 1 4 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button><button id="maintenanceOpen" hidden data-i="maintenanceTitle"></button><button id="updates" aria-haspopup="dialog" aria-controls="releases"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6m3-4v5l3 2"/></svg></button><select id="lang" aria-label="Language"><option>RU</option><option>KK</option><option>EN</option></select>
 <button hidden id="logout" data-i="logout"></button></div>
 </nav></header>
 <dialog class="config" id="decision" aria-labelledby="decisionTitle" aria-describedby="decisionText">
@@ -25,6 +25,23 @@
 <button id="maintStart" class="primary"></button>
 <pre id="maintOutput" role="status"></pre>
 </dialog>
+<dialog id="internalAI" class="config" aria-labelledby="internalAITitle">
+<div class="bar"><h2 id="internalAITitle" data-i="aiChat"></h2><button type="button" data-close data-i="closeDialog"></button></div>
+<div id="aiConnect" hidden>
+<p data-i="aiConnectHint"></p>
+<a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" data-i="aiGetKey"></a>
+<label><span data-i="aiKeyLabel"></span><input id="personalAIKey" type="password" autocomplete="off" maxlength="512"></label>
+<button id="saveAIKey" type="button" data-i="aiConnectButton"></button>
+</div>
+<div id="aiWork" hidden>
+<p id="aiTarget"></p>
+<label><span data-i="aiTaskLabel"></span><textarea id="aiTaskText" maxlength="1600" rows="4"></textarea></label>
+<p data-i="aiSendHint"></p>
+<button type="button" id="askAI" class="primary" data-i="aiPropose"></button>
+<button type="button" id="disconnectAI" data-i="aiDisconnect"></button>
+</div>
+<p id="aiStatus" role="status"></p>
+</dialog>
 <dialog id="releases" aria-labelledby="releaseTitle">
 <form method="dialog"><h2 id="releaseTitle" data-i="updates"></h2><button id="dismiss">×</button></form>
 <section id="versionHeader">
@@ -38,7 +55,9 @@
 <h3><span data-i="releaseList"></span> <span id="releaseCount"></span></h3>
 <div id="githubHistory" hidden></div>
 <div id="localHistory">
-<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.1.11" target="_blank" rel="noopener">v1.1.11</a> · <span data-i="installed"></span>
+<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.2.0" target="_blank" rel="noopener">v1.2.0</a> · <span data-i="installed"></span>
+<p data-i="aiRelease"></p></article>
+<article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.1.11" target="_blank" rel="noopener">v1.1.11</a>
 <p data-i="filenameRelease"></p></article>
 <article><a href="https://github.com/zti-kz/cleverdrop/releases/tag/v1.1.10" target="_blank" rel="noopener">v1.1.10</a>
 <p data-i="dbVersions"></p></article>
@@ -148,7 +167,7 @@
 <button id="certBtn" data-i="cert"></button>
 <button id="retest" data-i="dnsCheck"></button>
 <details id="moreTools"><summary data-i="statusTools"></summary>
-<div class="shortcuts"><button id="settingsFiles" data-i="manager"></button><button id="panelDB" hidden></button><button id="errors" data-i="errors" hidden></button><button id="purge" data-i="clearCache"></button></div>
+<div class="shortcuts"><button id="settingsFiles" data-i="manager"></button><button id="panelDB" hidden></button><button id="purge" data-i="clearCache"></button></div>
 <div id="dbTools"><button id="addDB" data-i="newDB"></button><p data-i="bindHint"></p></div>
 </details>
 </dialog>
@@ -208,6 +227,7 @@
 <button id="guide" data-i="guide"></button>
 <button id="savePoint" hidden data-i="savePoint"></button>
 <button id="settings" data-i="settings" hidden></button>
+<button id="errors" data-i="errors" hidden></button>
 
 </div></div>
 <section id="health" hidden>
@@ -229,6 +249,7 @@
 <h2><b>2</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3Q11 12 20 13Q11 14 10 23Q9 14 1 13Q9 12 10 3ZM19 1V7M16 4H22"/></svg><span data-i="ai"></span></h2>
 <p data-i="instructions"></p>
 <select id="task" aria-label="AI"><option value="" data-i="customTask"></option><option value="taskNew" data-i="taskNew"></option><option value="taskDesign" data-i="taskDesign"></option><option value="taskFeature" data-i="taskFeature"></option><option value="taskMobile" data-i="taskMobile"></option><option value="taskFix" data-i="taskFix"></option><option value="taskSpeed" data-i="taskSpeed"></option><option value="taskSEO" data-i="taskSEO"></option><option value="taskForm" data-i="taskForm"></option><option value="taskLang" data-i="taskLang"></option><option value="taskSafety" data-i="taskSafety"></option></select>
+<button type="button" id="openAIChat" data-i="aiChat" hidden></button>
 <button id="copyPrompt" data-i="copyPrompt"></button>
 <textarea id="manualPrompt" readonly hidden aria-label="AI prompt"></textarea>
 </section>
@@ -267,4 +288,4 @@
 <progress aria-labelledby="message" id="meter" max="100" hidden></progress>
 </aside>
 <footer><a href="https://hoster.zti.kz/cleverdrop.html" target="_blank" rel="noopener noreferrer">Institute of Intellectual Technologies</a></footer>
-<script src="/app.js?v=121"></script><script src="/course-data.js?v=3"></script><script src="/course.js?v=3"></script></body></html>
+<script src="/app.js?v=1200"></script><script src="/course-data.js?v=3"></script><script src="/course.js?v=3"></script></body></html>

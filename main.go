@@ -189,7 +189,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	var users []string
 	var contact string
-	if actor != user || mode == "maintenance" || mode == "panel-log" || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
+	if actor != user || mode == "ai-key" || mode == "ai-edit" || mode == "maintenance" || mode == "panel-log" || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
 		if s.demo && user != actor {
 			fail(403)
 			return
@@ -227,6 +227,14 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer hold.Close()
+	}
+	if mode == "ai-key" {
+		if s.demo || actor != user {
+			fail(403)
+			return
+		}
+		aiKey(w, r, actor)
+		return
 	}
 	lane.Lock()
 	defer lane.Unlock()
@@ -298,6 +306,14 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := project{user, name, "", s.demo}
+	if mode == "ai-edit" {
+		if s.demo || actor != user || !post {
+			fail(403)
+			return
+		}
+		aiEdit(w, r, p)
+		return
+	}
 	if mode == "logs" && !post && !s.demo {
 		lines, err := errorTail(p)
 		if err != nil {

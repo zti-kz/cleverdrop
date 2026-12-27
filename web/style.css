@@ -267,3 +267,7 @@ body.busy #decision button{opacity:1}
 #dbManagement{margin:12px 0}
 #dbManagement small{font-weight:400;color:#bbb}
 #dbManagement small{padding-inline:0}
+
+#internalAI{width:min(610px,94vw)}
+#internalAI label{display:grid;gap:5px;margin-block:10px}
+#aiTaskText{width:100%}
