@@ -359,3 +359,8 @@ body.busy #decision button{opacity:1}
 .aiComposer .aiTaskActions{align-items:center;justify-content:space-between;gap:8px}
 .aiShortcut,.aiPrivacy{color:#bfc8cb}
 .aiPrivacy{display:block;margin-top:8px}
+
+#review.aiInlineReview{margin:10px 0 14px}
+#review.aiInlineReview #filename{display:none}
+#review.aiInlineReview .publishActions{display:flex;flex-wrap:wrap;gap:8px}
+#review.aiInlineReview .publishActions button{margin:0}

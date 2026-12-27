@@ -111,6 +111,11 @@ aiConnectButton:['Проверить и сохранить','Тексеру жә
 aiSend:['Отправить','Жіберу','Send'],
 aiShortcut:['Ctrl+Enter или ⌘+Enter','Ctrl+Enter немесе ⌘+Enter','Ctrl+Enter or ⌘+Enter'],
 aiYou:['Вы','Сіз','You'],
+aiPublishLive:['Опубликовать на сайте','Сайтта жариялау','Publish to site'],
+aiPublished:['Правки опубликованы на сайте.','Өзгерістер сайтта жарияланды.','Changes are live on the site.'],
+aiRolledBack:['Сайт не прошёл проверку. CleverDrop восстановил предыдущую версию.','Сайт тексеруден өтпеді. Алдыңғы нұсқа қалпына келтірілді.','The site failed its check. CleverDrop restored the previous version.'],
+aiRollbackFailed:['Сайт не прошёл проверку. Проверьте журнал и резервную копию.','Сайт тексеруден өтпеді. Журнал мен сақтық көшірмені тексеріңіз.','The site failed its check. Check the log and backup.'],
+aiTruncated:['ИИ предложил заменить большой файл коротким фрагментом. Правки отклонены. Уточните, что нужно сохранить содержимое файла.','AI үлкен файлды қысқа үзіндімен ауыстыруды ұсынды. Өзгерістер қабылданбады.','AI proposed replacing a large file with a short fragment. The draft was rejected.'],
 aiDraftReady:['Правки готовы к проверке. Проверьте список изменений перед публикацией.','Өзгерістер дайын. Жариялау алдында тізімді тексеріңіз.','Edits are ready for review. Check the changes before publishing.'],
 aiTaskLabel:['Что изменить на сайте?','Сайтта нені өзгерту керек?','What should change on the site?'],
 aiSendHint:['OpenAI получит задачу и список файлов сайта. ИИ сам выберет нужные файлы и предложит правки.','Тапсырма мен файлдар тізімі OpenAI қызметіне жіберіледі. AI қажетті файлдарды таңдайды.','OpenAI receives your task and the list of site files. It selects which files to read and proposes edits.'],
@@ -817,7 +822,13 @@ $('#maintStart').onclick=async()=>{
  }catch{maintainControls(false);$('#maintOutput').textContent=maintText(['Не удалось запустить. Проверьте состояние службы.','Іске қосылмады. Қызметті тексеріңіз.','Cannot start. Check service status.'])}
 }
 function reset(){
- $('#review').hidden=true;pending=null;digest=null
+ const review=$('#review')
+ review.hidden=true
+ if(review.parentElement===$('#aiReviewSlot')){
+   $('#zipReviewSlot').after(review)
+   review.classList.remove('aiInlineReview')
+ }
+ pending=null;digest=null
 }
 function fill(selector,list){
  $(selector).replaceChildren(...list.map(n=>new Option(n,n)))
@@ -1266,8 +1277,15 @@ async function check(data){
  $('#liveWarning').textContent=t(restore?'restoreLive':'live')
  $('#changes').open=false
  $('#refineAI').hidden=!pending.ai
- $('#review').hidden=false
- $('#review').scrollIntoView({block:'nearest'})
+ const review=$('#review')
+ if(pending.ai){
+   $('#aiReviewSlot').append(review)
+   review.classList.add('aiInlineReview')
+   $('#publish').textContent=t('aiPublishLive')
+   $('#tech').open=false
+ }
+ review.hidden=false
+ if(!pending.ai)review.scrollIntoView({block:'nearest'})
 }
 let aiSettingsOnly=false
 const aiThreads=new Map()
@@ -1418,13 +1436,15 @@ $('#askAI').onclick=()=>{
    if(!response.ok){
      let code
      try{code=(await response.json()).code}catch{}
-     const known=['aiAuthError','aiQuotaError','aiProviderError','aiPlanError','aiDraftError']
+     const known=['aiAuthError','aiQuotaError','aiProviderError','aiPlanError','aiDraftError','aiTruncated']
      const label=known.includes(code)?code:response.status===422?'aiFileError':response.status===412?'serverAIConnect':'aiFailed'
      addAIMessage(key,'assistant',t(label))
      return
    }
    const file=await response.blob()
-   await run(()=>check({file,name:'AI.zip',ai:true,task}))
+   $('#aiStatus').textContent=t('aiPreparing')
+   await check({file,name:'AI.zip',ai:true,task})
+   $('#aiStatus').textContent=''
    if(!$('#review').hidden)addAIMessage(key,'assistant',t('aiDraftReady'))
  })
 }
@@ -1652,7 +1672,29 @@ const downloadArchive=databaseOnly=>run(async()=>{
  a.click();message(t('ready'));setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 })
 $('#cancel').onclick=reset
-function publishScope(scope){return run(async()=>{
+async function publishAI(){
+ if(locked||!pending?.ai||!digest?.files)return
+ const key=aiThreadKey()
+ locked=true
+ try{
+   await aiAction(async()=>{
+     $('#aiStatus').textContent=t('publishing')
+     const result=await api('publish',{...params(),scope:'files',sql:'no',digest:digest.files},pending.file)
+     reset()
+     $('#aiStatus').textContent=''
+     addAIMessage(key,'assistant',t(result.health?.RollbackFailed?'aiRollbackFailed':result.health?.RolledBack?'aiRolledBack':'aiPublished'))
+     try{
+       current=await api('state')
+     }catch{
+       current=null
+       addAIMessage(key,'assistant',t('refreshFailed'))
+     }
+   })
+ }finally{locked=false}
+}
+function publishScope(scope){
+ if(pending?.ai)return publishAI()
+ return run(async()=>{
  if(!digest?.[scope])return
  const files=scope!=='database',db=scope!=='files'
  const question=[files?t(!pending.id&&$('#strategy').value==='yes'?'mergeFiles':'confirm')+' '+$('#site').value+'?':t('keepFiles'),db?dbLabel(pending?.dbzip?metadata.db:current?.db)+' · '+t(pending.id?'restoreRisk':'confirmDB'):t('keepDB')]
