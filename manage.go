@@ -2,6 +2,7 @@ package main
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -303,13 +304,26 @@ func manage(w http.ResponseWriter, req *http.Request, c catalog, p project) {
 			r.step("forceHTTPS", panelRun(ctx, command, p.User, p.Domain))
 		case "cache":
 			r.step("clearCache", panelRun(ctx, "purge-nginx-cache", p.User, p.Domain, "no"))
-		case "newDB":
+		case "newDB", "aiNewDB":
 			bound, err := p.binding()
 			if err != nil || bound != "" || detectedDB(p, c) != "" {
 				reject()
 				return
 			}
-			r.addDB(ctx, p)
+			if m.Action == "aiNewDB" {
+				paths := strings.NewReader("[\"database.php\"]")
+				if invoke(p, "ai-db-check", paths, io.Discard) != nil {
+					reject()
+					return
+				}
+				if r.addDB(ctx, p) {
+					config, _ := json.Marshal(r)
+					r.step("aiDatabaseConfig", invoke(p, "ai-db-config", bytes.NewReader(config), io.Discard) == nil)
+				}
+				r.Password = ""
+			} else {
+				r.addDB(ctx, p)
+			}
 		default:
 			reject()
 			return

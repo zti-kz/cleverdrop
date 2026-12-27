@@ -86,6 +86,17 @@ saveDBPoint:['Сохранить версию базы','Дерекқор нұс
 dbVersions:['Версии базы','Дерекқор нұсқалары','Database versions'],
 independentDBRelease:['Импорт базы работает независимо от файлов сайта.','Дерекқор импорты сайт файлдарына тәуелсіз.','Database import works independently of site files.'],
 aiRelease:['Личный OpenAI, предложения правок, быстрый переход в HestiaCP и журнал ошибок сайта.','Жеке OpenAI, өзгерістер ұсыныстары, HestiaCP және сайт қателері журналы.','Personal OpenAI, proposed edits, HestiaCP shortcut, and site error log.'],
+liveEditTitle:['Работа через OpenAI API','OpenAI API арқылы жұмыс','Work through OpenAI API'],
+liveEditHint:['Опишите задачу в чате. После подтверждения правки появятся на рабочем сайте.','Тапсырманы чатта сипаттаңыз. Растаудан кейін өзгерістер сайтта пайда болады.','Describe the task in chat. After confirmation, the edits go live.'],
+archivesTitle:['Работа с ZIP через внешний ИИ','ZIP арқылы сыртқы AI-мен жұмыс','Work with ZIP in an external AI chat'],
+zipWorkflowHint:['Скачайте ZIP, передайте его в выбранный чат с ИИ и загрузите изменённый архив обратно. API-ключ CleverDrop для этого способа не требуется.','ZIP архивін жүктеп, сыртқы AI чатына жіберіңіз, содан кейін өңделген архивті кері жүктеңіз.','Download a ZIP, give it to your preferred AI chat, and upload the edited archive here.'],
+integrationsTitle:['Подключения','Қосылымдар','Integrations'],
+aiDatabaseOffer:['Для этой задачи нужна база MariaDB. Выберите существующую или создайте новую.','Бұл тапсырмаға MariaDB қажет. Дерекқорды таңдаңыз немесе жасаңыз.','This task needs MariaDB. Choose an existing database or create one.'],
+aiBindDatabase:['Привязать выбранную базу','Таңдалған дерекқорды байланыстыру','Link selected database'],
+aiDatabaseConfig:['Файл подключения database.php','database.php қосылым файлы','database.php connection file'],
+aiDatabaseReady:['База привязана. Повторите запрос, чтобы получить правки сайта.','Дерекқор байланыстырылды. Сұрауды қайталаңыз.','Database linked. Resend the task for site edits.'],
+aiSettings:['Подключение OpenAI','OpenAI қосылымы','OpenAI connection'],
+aiConnected:['Личный ключ OpenAI подключён.','Жеке OpenAI кілті қосылды.','Your personal OpenAI key is connected.'],
 aiChat:['Чат с ИИ','AI чаты','AI chat'],
 aiConnectHint:['Подключите свой API-ключ OpenAI. Запросы оплачиваются вашим API-проектом.','Өзіңіздің OpenAI API кілтіңізді қосыңыз.','Connect your own OpenAI API key. Your API project pays for requests.'],
 aiGetKey:['Создать ключ OpenAI ↗','OpenAI кілтін жасау ↗','Create OpenAI key ↗'],
@@ -142,6 +153,8 @@ noDomains:['Нет сайтов','Сайт жоқ','No sites'],
 noMatch:['Совпадений нет','Сәйкестік жоқ','No matches'],
 emptySites:['У этого пользователя пока нет доступных сайтов.','Бұл пайдаланушыда әзірше қолжетімді сайттар жоқ.','This user has no available sites yet.'],
 releaseActions:['Обновление из окна релизов и раздела обновлений HestiaCP без ввода домена.','Домен енгізбей, шығарылымдар терезесінен және HestiaCP жаңартуларынан жаңарту.','Update from Releases or HestiaCP Updates without typing the domain.'],
+workspaceUpdate:['Обновление CleverDrop','CleverDrop жаңартуы','CleverDrop update'],
+workspaceRelease:['Сайты и подключения слева, чат в рабочей области и отдельный режим ZIP.','Сол жақта сайттар мен қосылымдар, жұмыс аймағында чат және ZIP режимі.','Sidebar sites and integrations, inline AI chat and separate ZIP workflow.'],
 adminUpdate:['Перейти к обновлению','Жаңартуға өту','Review update'],
 releaseMenu:['Кнопки обновления в CleverDrop и HestiaCP. Исправлена сборка через systemd.','HestiaCP мәзіріне CleverDrop қосылды. Systemd арқылы құрастыру түзетілді.','CleverDrop in the HestiaCP toolbar and a fix for systemd update builds.'],
 releaseEntry:['Исправлен переход в управление CleverDrop из закладки и по внешней ссылке.','Бетбелгі мен сыртқы сілтеме арқылы CleverDrop басқаруына кіру түзетілді.','Fixed access to CleverDrop management from bookmarks and external links.'],
@@ -413,7 +426,7 @@ async function run(fn){
    $('#publish').disabled=$('#publishDB').disabled=$('#publishBoth').disabled=true
    if(e.message==='401'){
      document.body.classList.add('signed-out');$('#welcome').hidden=false
-     $('#hestiaAdmin').hidden=$('#maintenanceOpen').hidden=$('#returnAdmin').hidden=$('#adminUpdate').hidden=$('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
+     $('#workspaceUpdate').hidden=$('#workspaceSidebar').hidden=$('#openAISettings').hidden=$('#hestiaAdmin').hidden=$('#maintenanceOpen').hidden=$('#returnAdmin').hidden=$('#adminUpdate').hidden=$('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
      message('')
    }else message(t(e.message),true)
  }finally{setBusy(false)}
@@ -491,6 +504,7 @@ $('#panelLog').onclick=async()=>{
  }catch{if(seq===historyRequest&&!btn.hidden){box.textContent=t('error');box.hidden=false}}
  finally{btn.disabled=false}
 }
+$('#workspaceUpdate').onclick=()=>$('#updates').click()
 async function refreshHistory(){
  resetPanelLog()
  const seq=++historyRequest
@@ -691,13 +705,15 @@ async function sites(preferred,target=$('#owner').value){
  metadata={}
  $('#health').hidden=true
  reset();current=null;$('#project').hidden=true
- $('#siteBox').hidden=$('#dbBox').hidden=true
+ $('#dbBox').hidden=true
+ $('#workspaceSidebar').hidden=false
+ $('#internalAI').close()
  $('#adminUpdate').hidden=true
  resetPanelLog()
  const hestia=$('#hestiaAdmin')
  hestia.hidden=!c.PanelManage
  hestia.dataset.panel=c.PanelManage?new URL('/',c.PanelManage).href:''
- $('#maintenanceOpen').hidden=$('#panelLog').hidden=!c.PanelManage
+ $('#workspaceUpdate').hidden=$('#maintenanceOpen').hidden=$('#panelLog').hidden=!c.PanelManage
  if(c.PanelManage)$('#adminUpdate').href=c.PanelManage
  else $('#adminUpdate').removeAttribute('href')
  document.body.classList.remove('signed-out');$('#welcome').hidden=true;$('#dashboard').hidden=false
@@ -736,6 +752,7 @@ async function sites(preferred,target=$('#owner').value){
  $('#user').title=c.User
  const switched=!!c.SwitchFiles&&signedInAs!==c.User
  $('#returnAdmin').hidden=!switched
+ $('#openAISettings').hidden=c.Demo||signedInAs!==c.User
  accountNames=(switched?[]:c.Users||[]).slice().sort((a,b)=>Number(b===c.User)-Number(a===c.User))
  $('#account').hidden=accountNames.length<2
  $('#owner').value=c.User
@@ -754,12 +771,13 @@ async function sites(preferred,target=$('#owner').value){
    $('#briefText').value=''
  }
  if(c.Sites.includes(preferred))$('#site').value=preferred
+ renderWorkspaceSites()
  fill('#db',c.Databases)
  $('#db').add(new Option(t('none'),''),0)
  $('#selectors').hidden=!c.Sites.length
  $('#emptySites').hidden=!!c.Sites.length
  if(!c.Sites.length)return
- $('#siteBox').hidden=$('#dbBox').hidden=$('#project').hidden=false
+ $('#dbBox').hidden=$('#project').hidden=false
  await load()
 }
 $('#closeLogs').ariaLabel=t('closeDialog')
@@ -791,7 +809,7 @@ async function load(){
  $('#versions').replaceChildren()
  $('#info').textContent=t('files')
  $('#choose').hidden=$('#export').hidden=$('#importDatabase').hidden=$('#dbArchiveHint').hidden=true
- $('#openAIChat').hidden=true
+ $('#openAIChat').hidden=$('#liveEdit').hidden=true
  $('#choose').disabled=true
  $('#dbManagement').hidden=true
  $('#downloadDatabase').hidden=$('#dbVersions').hidden=$('#saveDBPoint').hidden=true
@@ -835,7 +853,7 @@ async function load(){
    $('#dbConflict').textContent=t('projectUnavailable')+' '+(e.folder?t('filenameEncoding').replace('{folder}',()=>e.folder):t(e.message))
    return
  }
- $('#openAIChat').hidden=$('#files').hidden||!$('#returnAdmin').hidden
+ $('#liveEdit').hidden=$('#openAIChat').hidden=$('#files').hidden||!$('#returnAdmin').hidden
  $('#choose').hidden=$('#export').hidden=false
  $('#export').textContent=t(meta.db?'exportWithDB':'export')
  $('#importDatabase').hidden=$('#dbArchiveHint').hidden=!meta.db||$('#files').hidden||!!meta.conflict
@@ -843,7 +861,6 @@ async function load(){
  $('#importDatabase').disabled=!!meta.conflict
  $('#choose').disabled=false
  $('#savePoint').hidden=$('#files').hidden
- if(!localStorage.cdIntro && !accountNames.length)startGuide()
  if(current.bytes)$('#info').textContent+='\n'+t('sizeLabel')+': '+(current.bytes/1048576).toFixed(1)+' MiB'
  const details=current.overview
  if(meta.detected)message(t('autoDB')+' · '+dbLabel(meta.db))
@@ -865,6 +882,7 @@ async function load(){
 }
 let guideStep=1
 function startGuide(){
+ $("#archives").open=true
  guideStep=1;$('#walk').hidden=false;localStorage.cdIntro='1';guideText()
 }
 const narrowGuide=matchMedia('(max-width:900px)')
@@ -1044,10 +1062,13 @@ async function check(data){
  $('#review').hidden=false
  $('#review').scrollIntoView({block:'nearest'})
 }
+let aiSettingsOnly=false
 async function refreshAI(){
  const {connected}=await api('ai-key')
  $('#aiConnect').hidden=connected
  $('#aiWork').hidden=!connected
+ $('#aiTaskPanel').hidden=aiSettingsOnly
+ $('#aiConnected').hidden=!aiSettingsOnly
  if(connected){
    $('#aiTarget').textContent=$('#site').value
  }
@@ -1060,12 +1081,27 @@ async function aiAction(fn){
  catch{$('#aiStatus').textContent=t('aiFailed')}
  finally{box.inert=false;$('#personalAIKey').value=''}
 }
-$('#openAIChat').onclick=()=>{
+function openAIDialog(settingsOnly){
+ aiSettingsOnly=settingsOnly
+ $('#internalAITitle').textContent=t(settingsOnly?'aiSettings':'aiChat')
  $('#aiTaskText').value=''
+ $('#aiDatabaseOffer').hidden=true
  $('#aiConnect').hidden=$('#aiWork').hidden=true
- $('#internalAI').showModal()
+ const dialog=$('#internalAI')
+ if(dialog.open)dialog.close()
+ dialog.classList.toggle('workspaceChat',!settingsOnly)
+ if(settingsOnly){
+   document.body.append(dialog)
+   dialog.showModal()
+ }else{
+   $('#workspaceChat').append(dialog)
+   dialog.show()
+   dialog.scrollIntoView({block:'nearest'})
+ }
  aiAction(refreshAI)
 }
+$('#openAIChat').onclick=()=>openAIDialog(false)
+$('#openAISettings').onclick=()=>openAIDialog(true)
 $('#saveAIKey').onclick=()=>aiAction(async()=>{
  await api('ai-key',{},JSON.stringify({key:$('#personalAIKey').value}))
  await refreshAI()
@@ -1078,6 +1114,14 @@ $('#askAI').onclick=()=>{
  if(!$('#aiTaskText').value.trim())return
  aiAction(async()=>{
    const response=await fetch(url('ai-edit'),{method:'POST',headers:{'X-CleverDrop':'1'},body:JSON.stringify({task:$('#aiTaskText').value})})
+   if(response.status===202){
+     const options=[...$('#db').options].map(option=>option.value).filter(Boolean)
+     fill('#aiExistingDB',options)
+     $('#aiExistingDBLabel').hidden=$('#aiBindDatabase').hidden=!options.length
+     $('#aiDatabaseOffer').hidden=false
+     $('#aiStatus').textContent=''
+     return
+   }
    if(response.status===204){$('#aiStatus').textContent=t('aiNoChanges');return}
    if(!response.ok)throw Error()
    const file=await response.blob()
@@ -1085,6 +1129,28 @@ $('#askAI').onclick=()=>{
    await run(()=>check({file,name:'AI.zip',ai:true}))
  })
 }
+async function linkFromChat(create){
+ const target=$('#aiExistingDB').value
+ if(!create&&!target)return
+ const detail=create?$('#site').value:target+' · '+t('dbUse')
+ if(!await ask(create?'newDB':'aiBindDatabase',detail))return
+ const draft=$('#aiTaskText').value
+ await aiAction(async()=>{
+   if(create){
+     const result=await buttonAction('aiNewDB')
+     if(result.Failed)throw Error(result.Failed)
+   }else await api('bind',{db:target},'')
+   await sites($('#site').value)
+   const dialog=$('#internalAI')
+   $('#workspaceChat').append(dialog)
+   dialog.show()
+   $('#aiDatabaseOffer').hidden=true
+   $('#aiTaskText').value=draft
+   $('#aiStatus').textContent=t('aiDatabaseReady')
+ })
+}
+$('#aiBindDatabase').onclick=()=>linkFromChat(false)
+$('#aiCreateDatabase').onclick=()=>linkFromChat(true)
 $('#strategy').onchange=()=>run(()=>check())
 const buttonAction=(action,options={},site=$('#site').value)=>api('manage',{site},JSON.stringify({action,...options}))
 function receipt(r){
@@ -1232,7 +1298,26 @@ function taskText(){
  return t('notesPrompt')+'\n'+t('prompt').replace(/\n\n([^\n]+)$/,(_,last)=>'\n\n'+(stack?stack+'\n':'')+last)+(task?t(task)+' ':'')
 }
 
+function renderWorkspaceSites(){
+ const select=$('#site'),list=$('#workspaceSiteList')
+ list.replaceChildren()
+ $('#workspaceDomain').textContent=select.value||t('projects')
+ for(const option of select.options){
+   const button=document.createElement('button')
+   button.type='button'
+   button.textContent=option.value
+   if(option.selected)button.setAttribute('aria-current','true')
+   button.onclick=()=>{
+     if(locked||select.value===option.value)return
+     select.value=option.value
+     select.onchange()
+   }
+   list.append(button)
+ }
+}
 $('#site').onchange=()=>run(async()=>{
+ $('#internalAI').close()
+ renderWorkspaceSites()
  if(!$('#returnAdmin').hidden){
   try{sessionStorage.setItem(accountKey,JSON.stringify({actor:signedInAs,owner:$('#owner').value,site:$('#site').value}))}catch{}
  }

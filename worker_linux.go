@@ -85,6 +85,16 @@ func work(mode, dir string) error {
 	if !info.IsDir() {
 		return errors.New("public_html is not a directory or is a symbolic link")
 	}
+	if mode == "ai-db-check" {
+		_, err := os.Lstat(filepath.Join(root, "database.php"))
+		if !os.IsNotExist(err) {
+			return invalid
+		}
+		return nil
+	}
+	if mode == "ai-db-config" {
+		return aiDatabaseConfig(root, os.Stdin)
+	}
 	if mode == "ai-new" {
 		return aiNew(root, os.Stdin)
 	}

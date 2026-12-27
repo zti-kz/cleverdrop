@@ -90,3 +90,26 @@ func TestProposedSiteEdits(t *testing.T) {
 		f.Close()
 	}
 }
+
+func TestAIDatabaseConnectionDoesNotOverwrite(t *testing.T) {
+	root := t.TempDir()
+	options := `{"DB":"student_db","Login":"student_db","Password":"ExampleTestTokenForPHP42"}`
+	if err := aiDatabaseConfig(root, strings.NewReader(options)); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(root, "database.php")
+	before, err := os.ReadFile(target)
+	if err != nil || !bytes.Contains(before, []byte("dbname=student_db")) {
+		t.Fatal("connection file missing")
+	}
+	if aiDatabaseConfig(root, strings.NewReader(options)) == nil {
+		t.Fatal("overwrote existing connection")
+	}
+	if aiPath("database.php") {
+		t.Fatal("connection file exposed to AI")
+	}
+	after, err := os.ReadFile(target)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("connection changed")
+	}
+}
