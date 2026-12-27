@@ -1,5 +1,6 @@
 """Read Hestia's policy at execution time. Never install from an unknown state."""
 import datetime
+import sys
 import json
 import os
 from pathlib import Path
@@ -63,4 +64,7 @@ def check(hour):
     subprocess.run([str(root/'job')],env=dict(os.environ,CD_AUTO_TAG=latest),check=True)
 
 if __name__=='__main__':
-    check(datetime.datetime.now().hour)
+    import fcntl
+    with (root/'releases.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        check(-1 if sys.argv[1:] == ['refresh'] else datetime.datetime.now().hour)

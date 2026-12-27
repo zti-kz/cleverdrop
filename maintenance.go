@@ -7,13 +7,19 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 func maintenanceAllowed(action, confirmation string) bool {
+	if value, ok := strings.CutPrefix(action, "sql-limit-"); ok {
+		n, err := strconv.Atoi(value)
+		return err == nil && n >= 64 && n <= 512 && strconv.Itoa(n) == value
+	}
 	switch action {
-	case "sql-limit-64", "sql-limit-128", "sql-limit-256", "sql-limit-384", "sql-limit-512", "ssh-check", "logs", "status", "doctor", "repair", "sessions-status", "sessions-inspect", "sessions-disable", "sessions-enable", "reinstall":
+	case "ssh-check", "logs", "status", "doctor", "repair", "sessions-status", "sessions-inspect", "sessions-disable", "sessions-enable", "reinstall":
 		return true
 	case "sessions-clean", "reset", "uninstall":
 		return confirmation == action
@@ -23,6 +29,10 @@ func maintenanceAllowed(action, confirmation string) bool {
 
 func maintenance(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
+		if r.URL.Query().Get("limits") == "yes" {
+			answer(w, map[string]int{"sqlMiB": sqlLimit() >> 20})
+			return
+		}
 		b, e := os.ReadFile("/run/cleverdrop-maintenance.json")
 		if e == nil && json.Valid(b) {
 			w.Header().Set("Content-Type", "application/json")
@@ -100,4 +110,17 @@ func aiMaintenance(w http.ResponseWriter, r *http.Request, admin string) {
 		result.Action = ""
 	}
 	answer(w, result)
+}
+
+var releaseRefresh sync.Mutex
+
+func refreshReleases(parent context.Context) error {
+	releaseRefresh.Lock()
+	defer releaseRefresh.Unlock()
+	if st, err := os.Stat("/opt/cleverdrop-panel/releases.json"); err == nil && time.Since(st.ModTime()) < 10*time.Second {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(parent, 40*time.Second)
+	defer cancel()
+	return exec.CommandContext(ctx, "/usr/bin/python3", "-I", "/opt/cleverdrop-panel/auto.py", "refresh").Run()
 }

@@ -259,7 +259,7 @@ body.busy #decision button{opacity:1}
 #panelEvents{max-height:240px;overflow:auto;padding:10px;background:#222;font-size:13px}
 
 #maintenanceBox{width:min(520px,94vw)}
-#maintenanceBox select,#maintStart,#maintWord{width:100%}
+#maintenanceBox select,#maintWord{width:100%}
 #maintWord{margin:8px 0 16px}
 #maintOutput{white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto;line-height:1.6}
 #maintStart.danger{background:#822e37;color:#fff}
@@ -304,7 +304,27 @@ body.busy #decision button{opacity:1}
 #serverAITask{width:100%}
 #serverAIAnswer{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28vh;overflow:auto}
 
-#sshTerminal{width:min(880px,95vw)}
+#sshTerminal{width:min(520px,94vw)}
+#sshTerminal.session-open{width:min(880px,95vw)}
 #sshForm{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
 #sshForm label{display:grid;gap:4px}
 #sshScreen{overflow:auto;max-width:100%}
+
+.maintenanceTools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.maintenanceTools button[aria-pressed=true]{background:#234052;border-color:#5a9bc2}
+#maintOperations>label,#serverAI>label{display:grid;gap:6px}
+#maintOutput:empty,#maintHint:empty,#serverAIAnswer:empty,#sshState:empty,#sshScreen:empty{display:none}
+#maintOutput:not(:empty),#serverAIAnswer:not(:empty){margin-top:12px}
+#maintStart,#serverAIAsk{margin-top:8px}
+#serverAI>p:first-child{margin-top:0}
+#sshForm label{margin:0}
+#sshForm input,#sshForm button{min-height:36px}
+#sshForm button{align-self:end;margin:0}
+
+#maintLimits>label{display:grid;gap:6px}
+#sqlLimitValue{width:min(160px,100%)}
+
+#maintLimitResult:empty{display:none}
+#maintenanceBox .maintenanceTools{border-bottom:1px solid var(--line);padding-bottom:12px}
+#maintenanceBox #openSSHTerminal{margin-inline-start:auto}
+#maintLimits>p,#serverAIHint{line-height:1.55}

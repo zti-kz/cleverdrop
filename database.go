@@ -19,9 +19,8 @@ func sqlLimit() int {
 	return parseSQLLimit(string(data))
 }
 func parseSQLLimit(raw string) int {
-	switch strings.TrimSpace(raw) {
-	case "64", "128", "256", "384", "512":
-		n, _ := strconv.Atoi(strings.TrimSpace(raw))
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err == nil && n >= 64 && n <= 512 {
 		return n << 20
 	}
 	return 128 << 20

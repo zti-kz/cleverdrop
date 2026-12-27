@@ -106,7 +106,9 @@ aiConnectButton:['Проверить и сохранить','Тексеру жә
 aiTaskLabel:['Что изменить на сайте?','Сайтта нені өзгерту керек?','What should change on the site?'],
 aiSendHint:['OpenAI получит задачу и список файлов сайта. ИИ сам выберет нужные файлы и предложит правки.','Тапсырма мен файлдар тізімі OpenAI қызметіне жіберіледі. AI қажетті файлдарды таңдайды.','OpenAI receives your task and the list of site files. It selects which files to read and proposes edits.'],
 aiPropose:['Предложить правки','Өзгерістерді ұсыну','Propose edits'],
-aiDisconnect:['Отключить ключ','Кілтті ажырату','Disconnect key'],
+aiDisconnect:['Удалить API-ключ','API кілтін жою','Delete API key'],
+aiDeleteConfirm:['Удалить сохранённый ключ из CleverDrop? Чат станет недоступен до подключения нового ключа.','CleverDrop ішіндегі кілтті жою керек пе? Жаңа кілт қосылғанша чат қолжетімсіз болады.','Delete the saved key from CleverDrop? Chat will be unavailable until you connect another key.'],
+aiKeyDeleted:['API-ключ удалён','API кілті жойылды','API key deleted'],
 aiNoChanges:['ИИ не предложил изменений. Уточните задачу.','AI өзгеріс ұсынбады.','No edits proposed. Refine the task.'],
 aiFailed:['Запрос не выполнен. Проверьте ключ, баланс и выбранные файлы.','Сұрау орындалмады. Кілтті, балансты және файлдарды тексеріңіз.','Request failed. Check your key, balance, and selected files.'],
 filenameRelease:['Показ папки с неподдерживаемой кодировкой имён.','Атаулар кодтауы қолдау таппайтын қалтаны көрсету.','Show the folder containing filenames with unsupported encoding.'],
@@ -162,6 +164,17 @@ sshUser:['Пользователь SSH','SSH пайдаланушысы','SSH us
 sshConnect:['Подключиться','Қосылу','Connect'],
 sshClosed:['SSH-сессия завершена.','SSH сеансы аяқталды.','SSH session closed.'],
 sshUnavailable:['Не удалось подключить терминал. Проверьте, принимает ли SSH локальные подключения на порту 22.','SSH қосылымын тексеріңіз.','Cannot start the terminal. Check local SSH on port 22.'],
+maintLimits:['Лимиты','Шектеулер','Limits'],
+sqlLimitField:['Лимит SQL, МиБ','SQL шегі, МиБ','SQL limit, MiB'],
+sqlLimitHint:['От 64 до 512 МиБ. Сайт и база вместе должны уложиться в 512 МиБ после распаковки.','64–512 МиБ. Сайт пен дерекқордың жалпы көлемі 512 МиБ дейін.','64 to 512 MiB. Files and SQL combined must fit within 512 MiB after extraction.'],
+maintGroupServer:['Диагностика и ремонт','Диагностика және жөндеу','Diagnostics and repair'],
+maintGroupSessions:['PHP-сессии','PHP сессиялары','PHP sessions'],
+maintGroupApp:['Управление CleverDrop','CleverDrop басқару','Manage CleverDrop'],
+maintGroupDanger:['Сброс и удаление','Ысыру және жою','Reset and removal'],
+sqlLimitSaved:['Лимит сохранён','Шек сақталды','Limit saved'],
+maintOperations:['Действия','Әрекеттер','Actions'],
+maintActionLabel:['Действие','Әрекет','Action'],
+maintRun:['Запустить','Іске қосу','Run'],
 serverAITitle:['Помощник по серверу','Сервер көмекшісі','Server assistant'],
 serverAIHint:['Сначала запустите «Диагностику». В OpenAI отправятся ваш вопрос и результаты проверок.','Диагностиканы іске қосыңыз. Сұрақ пен тексеру нәтижелері OpenAI қызметіне жіберіледі.','Run Diagnostics first. Your question and check results are sent to OpenAI.'],
 serverAIQuestion:['Вопрос о сервере','Сервер туралы сұрақ','Question about the server'],
@@ -532,6 +545,10 @@ async function refreshHistory(){
  $('#localHistory').hidden=false
  $('#releaseCount').textContent=''
  try{
+   if(link.getAttribute('href')){
+     await api('refresh-releases',{},'')
+     if(seq!==historyRequest)return
+   }
    const {notes,checked,fresh}=await api('releases')
    if(seq!==historyRequest)return
    const tags=Object.keys(notes).filter(tag=>/^v\d{1,8}\.\d{1,8}\.\d{1,8}(-beta\.\d{1,8})?$/.test(tag)).sort(releaseOrder)
@@ -563,7 +580,6 @@ async function refreshHistory(){
  }
 }
 const maintenanceActions={
- ...Object.fromEntries([64,128,256,384,512].map(n=>['sql-limit-'+n,['Лимит SQL · '+n+' МиБ','SQL шегі · '+n+' МиБ','SQL limit · '+n+' MiB']])),
  status:['Состояние служб','Қызметтер күйі','Service status'],
  doctor:['Диагностика','Диагностика','Diagnostics'],
  repair:['Исправить настройки и HTTPS','Баптаулар мен HTTPS түзету','Repair configuration and HTTPS'],
@@ -583,7 +599,7 @@ let maintTimer,maintBusy=false
 const maintText=list=>list[$('#lang').selectedIndex]
 function maintainControls(busy){
  maintBusy=busy
- $('#maintChoice').disabled=busy
+ $('#maintChoice').disabled=$('#saveSQLLimit').disabled=$('#sqlLimitValue').disabled=busy
  const action=$('#maintChoice').value
  $('#maintStart').disabled=busy||(!$('#maintVerify').hidden&&$('#maintWord').value!==action)
 }
@@ -602,7 +618,7 @@ function chooseMaintenance(){
  $('#maintVerify').hidden=!danger
  $('#maintVerify span').textContent=maintText(['Для подтверждения введите ','Растау үшін енгізіңіз ','Type to confirm '])+a
  $('#maintWord').value=''
- $('#maintStart').textContent=maintText(maintenanceActions[a])
+ $('#maintStart').textContent=t(a==='update'?'workspaceUpdate':'maintRun')
  $('#maintStart').classList.toggle('danger',danger)
  maintainControls(maintBusy)
 }
@@ -619,15 +635,70 @@ async function maintenanceState(id='',tries=0){
   const busy=r.state==='running'
   maintainControls(busy)
   const labels={done:['Готово','Дайын','Done'],running:['Выполняется…','Орындалуда…','Running…'],error:['Ошибка. Проверьте journalctl -u cleverdrop-maintenance','Қате. journalctl -u cleverdrop-maintenance','Failed. Check journalctl -u cleverdrop-maintenance']}
-  out.textContent=r.action?[maintText(maintenanceActions[r.action]),maintText(labels[r.state]),...r.lines].join('\n'):''
+  if(r.action?.startsWith('sql-limit-')){
+   const value=r.action.slice('sql-limit-'.length)
+   $('#maintLimitResult').textContent=r.state==='done'?t('sqlLimitSaved')+' · '+value+' MiB':maintText(labels[r.state])
+   if(r.state==='done')$('#sqlLimitValue').value=value
+   if(busy)maintTimer=setTimeout(()=>maintenanceState(r.request),2000)
+   return
+  }
+  out.textContent=r.action?[(r.action.startsWith('sql-limit-')?t('sqlLimitField'):maintText(maintenanceActions[r.action])),maintText(labels[r.state]),...r.lines].join('\n'):''
   if(busy)maintTimer=setTimeout(()=>maintenanceState(r.request),2000)
  }catch{
   out.textContent=maintText(['Связь прервана. После перезапуска войдите заново. Статус в SSH — cleverdrop status.','Байланыс үзілді. Қайта кіріңіз. SSH — cleverdrop status.','Disconnected. Sign in again after restart or run cleverdrop status in SSH.'])
  }
 }
+function maintenanceTab(assistant,limits=false){
+ $('#maintOperations').hidden=assistant||limits
+ $('#serverAI').hidden=!assistant
+ $('#maintLimits').hidden=!limits
+ $('#maintOperationsTab').setAttribute('aria-pressed',String(!assistant&&!limits))
+ $('#maintAssistantTab').setAttribute('aria-pressed',String(assistant))
+ $('#maintLimitsTab').setAttribute('aria-pressed',String(limits))
+}
+$('#maintOperationsTab').onclick=()=>maintenanceTab(false)
+$('#maintAssistantTab').onclick=()=>maintenanceTab(true)
+$('#maintLimitsTab').onclick=async()=>{
+ maintenanceTab(false,true)
+ const field=$('#sqlLimitValue')
+ field.value=''
+ $('#maintLimitResult').textContent=t('wait')
+ $('#saveSQLLimit').disabled=true
+ try{
+   const {sqlMiB}=await api('maintenance',{limits:'yes'})
+   field.value=sqlMiB
+   $('#maintLimitResult').textContent=''
+   $('#saveSQLLimit').disabled=maintBusy
+ }catch{$('#maintLimitResult').textContent=t('error')}
+}
+$('#saveSQLLimit').onclick=async()=>{
+ const field=$('#sqlLimitValue'),value=field.valueAsNumber
+ if(maintBusy||!Number.isInteger(value)||value<64||value>512){
+   if(!maintBusy)$('#maintLimitResult').textContent=t('sqlLimitHint')
+   return
+ }
+ maintainControls(true)
+ try{
+   $('#maintLimitResult').textContent=t('wait')
+   const r=await api('maintenance',{},JSON.stringify({action:'sql-limit-'+value}))
+   maintenanceState(r.request)
+ }catch{maintainControls(false);$('#maintLimitResult').textContent=t('error')}
+}
 $('#maintenanceOpen').onclick=()=>{
+ maintenanceTab(false)
  const select=$('#maintChoice')
- select.replaceChildren(...Object.entries(maintenanceActions).map(([k,v])=>new Option(maintText(v),k)))
+ const groups=[
+   ['maintGroupServer',['status','doctor','repair','ssh-check','logs']],
+   ['maintGroupSessions',['sessions-status','sessions-inspect','sessions-enable','sessions-disable','sessions-clean']],
+   ['maintGroupApp',['update','reinstall']],
+   ['maintGroupDanger',['reset','uninstall']]
+ ]
+ select.replaceChildren(...groups.map(([label,actions])=>{
+   const group=document.createElement('optgroup')
+   group.label=t(label)
+   for(const action of actions)group.append(new Option(maintText(maintenanceActions[action]),action))
+   return group
+ }))
  select.value="status"
  $('#maintOutput').textContent=$('#serverAIAnswer').textContent=''
  $('#serverAINext').hidden=true
@@ -648,6 +719,7 @@ $('#serverAIAsk').onclick=async()=>{
      next.hidden=false
      next.onclick=()=>{
        if(maintBusy)return
+       maintenanceTab(false)
        $('#maintChoice').value=reply.Action
        chooseMaintenance()
        $('#maintChoice').focus()
@@ -664,11 +736,13 @@ function sshAPI(action,extra={}){
 $('#openSSHTerminal').onclick=()=>{
  $('#maintenanceBox').close()
  $('#sshTerminal').showModal()
+ $('#sshUser').focus()
 }
 $('#sshTerminal').addEventListener('close',()=>{
  sshGeneration++
  sshEmulator?.dispose()
  sshEmulator=null
+ $('#sshTerminal').classList.remove('session-open')
  $('#sshForm').hidden=false
  $('#sshState').textContent=''
  if(!sshOpening)sshAPI('close').catch(()=>{})
@@ -684,6 +758,7 @@ $('#sshForm').onsubmit=async event=>{
    if(id!==sshGeneration){await sshAPI('close');return}
    sshEmulator=new Terminal({cols:85,rows:28,scrollback:1000,disableStdin:false})
    sshEmulator.open($('#sshScreen'))
+   $('#sshTerminal').classList.add('session-open')
    $('#sshForm').hidden=true
    $('#sshState').textContent=''
    let queue=Promise.resolve()
@@ -1208,10 +1283,14 @@ $('#saveAIKey').onclick=()=>aiAction(async()=>{
  await api('ai-key',{},JSON.stringify({key:$('#personalAIKey').value}))
  await refreshAI()
 })
-$('#disconnectAI').onclick=()=>aiAction(async()=>{
- await api('ai-key',{},JSON.stringify({disconnect:true}))
- await refreshAI()
-})
+$('#disconnectAI').onclick=async()=>{
+ if(!await ask('aiDisconnect',t('aiDeleteConfirm')))return
+ await aiAction(async()=>{
+   await api('ai-key',{},JSON.stringify({disconnect:true}))
+   await refreshAI()
+   $('#aiStatus').textContent=t('aiKeyDeleted')
+ })
+}
 $('#askAI').onclick=()=>{
  if(!$('#aiTaskText').value.trim())return
  aiAction(async()=>{

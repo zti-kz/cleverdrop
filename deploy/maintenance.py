@@ -17,7 +17,6 @@ hestia = Path('/usr/local/hestia')
 report = Path('/run/cleverdrop-maintenance.json')
 simple = {
     'doctor': [cli,'doctor'], 'repair': [cli,'repair'],
-    **{'sql-limit-'+str(size):None for size in (64,128,256,384,512)},
     'status': None, 'ssh-check': None, 'logs': None,
     **{'sessions-'+mode:[cli,'sessions',mode] for mode in ('status','inspect','enable','disable','clean')}
 }
@@ -95,14 +94,16 @@ def publish(action,state,lines):
     tmp.replace(report)
 
 def main(action):
-    if os.geteuid()!=0 or action not in (*simple,'reset','uninstall','reinstall'):
+    size_match = re.fullmatch(r'sql-limit-([1-9][0-9]{1,2})', action)
+    sql_limit = size_match is not None and 64 <= int(size_match[1]) <= 512
+    if os.geteuid()!=0 or (not sql_limit and action not in (*simple,'reset','uninstall','reinstall')):
         sys.exit('Unknown action or insufficient privileges')
     os.umask(0o022)
     lines=[]
     with lock('maintenance'):
         publish(action,'running',lines)
         try:
-            if action.startswith('sql-limit-'):
+            if sql_limit:
                 size=action.rsplit('-',1)[1]
                 with lock('install'), lock('projects'):
                     tmp=cfg/'sql-limit.tmp'

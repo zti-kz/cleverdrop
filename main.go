@@ -190,23 +190,35 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	var users []string
 	var contact string
-	if actor != user || mode == "ai-key" || mode == "terminal" || mode == "ai-maintenance" || mode == "ai-edit" || mode == "maintenance" || mode == "panel-log" || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
+	if actor != user || mode == "ai-key" || mode == "terminal" || mode == "ai-maintenance" || mode == "ai-edit" || mode == "maintenance" || mode == "panel-log" || mode == "refresh-releases" || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
 		if s.demo && user != actor {
 			fail(403)
 			return
 		}
 		if !s.demo {
 			var err error
-			users, contact, err = allowed(actor, user, mode == "sites" || mode == "panel-log" || mode == "maintenance" || mode == "ai-maintenance" || mode == "terminal")
+			users, contact, err = allowed(actor, user, mode == "sites" || mode == "panel-log" || mode == "maintenance" || mode == "ai-maintenance" || mode == "terminal" || mode == "refresh-releases")
 			if err != nil {
 				fail(403)
 				return
 			}
 		}
 	}
-	if mode == "panel-log" || mode == "maintenance" || mode == "ai-maintenance" || mode == "terminal" {
+	if mode == "panel-log" || mode == "maintenance" || mode == "ai-maintenance" || mode == "terminal" || mode == "refresh-releases" {
 		if (post && mode == "panel-log") || s.demo || actor != user || actor != os.Getenv("CD_ADMIN") || len(users) == 0 {
 			fail(403)
+			return
+		}
+		if mode == "refresh-releases" {
+			if !post {
+				fail(405)
+				return
+			}
+			if err := refreshReleases(r.Context()); err != nil {
+				fail(503)
+				return
+			}
+			answer(w, true)
 			return
 		}
 		if mode == "terminal" {

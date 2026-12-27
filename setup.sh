@@ -20,7 +20,7 @@ case ${1:-install} in
       if [[ -f $cfg/sql-limit ]]; then cat "$cfg/sql-limit";else echo 128;fi
       exit
     fi
-    [[ $# == 2 && $2 =~ ^(64|128|256|384|512)$ ]] || fail 'Usage: cleverdrop sql-limit [64|128|256|384|512]'
+    [[ $# == 2 && $2 =~ ^[1-9][0-9]{1,2}$ ]] && (( $2 >= 64 && $2 <= 512 )) || fail 'Usage: cleverdrop sql-limit [64-512]'
     exec python3 -I /opt/cleverdrop/maintenance.py "sql-limit-$2" ;;
   sessions) exec /usr/bin/python3 -I /opt/cleverdrop/sessions.py "${2:-status}" ;;
   repair)
