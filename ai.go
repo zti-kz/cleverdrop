@@ -267,11 +267,11 @@ func aiNew(root string, input io.Reader) error {
 	}
 	return nil
 }
-func aiEdit(w http.ResponseWriter, r *http.Request, p project) {
-	proposeSiteEdits(w, r, p, invoke)
+func aiEdit(w http.ResponseWriter, r *http.Request, p project, actor string) {
+	proposeSiteEdits(w, r, p, actor, invoke)
 }
 
-func proposeSiteEdits(w http.ResponseWriter, r *http.Request, p project, worker func(project, string, io.Reader, io.Writer) error) {
+func proposeSiteEdits(w http.ResponseWriter, r *http.Request, p project, actor string, worker func(project, string, io.Reader, io.Writer) error) {
 	var input struct {
 		Task string
 	}
@@ -284,7 +284,7 @@ func proposeSiteEdits(w http.ResponseWriter, r *http.Request, p project, worker 
 		http.Error(w, "Database binding unavailable", 500)
 		return
 	}
-	key, err := os.ReadFile(aiKeyPath(p.User))
+	key, err := os.ReadFile(aiKeyPath(actor))
 	if err != nil {
 		http.Error(w, "OpenAI is not connected", 412)
 		return

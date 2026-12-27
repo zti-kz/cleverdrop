@@ -95,6 +95,7 @@ aiDatabaseOffer:['Для этой задачи нужна база MariaDB. Вы
 aiBindDatabase:['Привязать выбранную базу','Таңдалған дерекқорды байланыстыру','Link selected database'],
 aiDatabaseConfig:['Файл подключения database.php','database.php қосылым файлы','database.php connection file'],
 aiDatabaseReady:['База привязана. Повторите запрос, чтобы получить правки сайта.','Дерекқор байланыстырылды. Сұрауды қайталаңыз.','Database linked. Resend the task for site edits.'],
+aiAdminKey:['API-ключ администратора','Әкімшінің API кілті','Administrator API key'],
 aiSettings:['Подключение OpenAI','OpenAI қосылымы','OpenAI connection'],
 aiConnected:['Личный ключ OpenAI подключён.','Жеке OpenAI кілті қосылды.','Your personal OpenAI key is connected.'],
 aiChat:['Чат с ИИ','AI чаты','AI chat'],
@@ -153,6 +154,13 @@ noDomains:['Нет сайтов','Сайт жоқ','No sites'],
 noMatch:['Совпадений нет','Сәйкестік жоқ','No matches'],
 emptySites:['У этого пользователя пока нет доступных сайтов.','Бұл пайдаланушыда әзірше қолжетімді сайттар жоқ.','This user has no available sites yet.'],
 releaseActions:['Обновление из окна релизов и раздела обновлений HestiaCP без ввода домена.','Домен енгізбей, шығарылымдар терезесінен және HestiaCP жаңартуларынан жаңарту.','Update from Releases or HestiaCP Updates without typing the domain.'],
+serverAITitle:['Помощник по серверу','Сервер көмекшісі','Server assistant'],
+serverAIHint:['Сначала запустите «Диагностику». В OpenAI отправятся ваш вопрос и результаты проверок.','Диагностиканы іске қосыңыз. Сұрақ пен тексеру нәтижелері OpenAI қызметіне жіберіледі.','Run Diagnostics first. Your question and check results are sent to OpenAI.'],
+serverAIQuestion:['Вопрос о сервере','Сервер туралы сұрақ','Question about the server'],
+serverAIAsk:['Разобрать диагностику','Диагностиканы талдау','Explain diagnostics'],
+serverAINext:['Показать предложенное действие','Ұсынылған әрекетті көрсету','Show suggested action'],
+serverAIRunFirst:['Сначала запустите «Диагностику» и дождитесь результата.','Алдымен диагностиканы аяқтаңыз.','Run Diagnostics and wait for the results first.'],
+serverAIConnect:['Подключите личный ключ в разделе «Подключение OpenAI».','OpenAI жеке кілтін қосыңыз.','Connect your personal OpenAI key first.'],
 workspaceUpdate:['Обновление CleverDrop','CleverDrop жаңартуы','CleverDrop update'],
 workspaceRelease:['Сайты и подключения слева, чат в рабочей области и отдельный режим ZIP.','Сол жақта сайттар мен қосылымдар, жұмыс аймағында чат және ZIP режимі.','Sidebar sites and integrations, inline AI chat and separate ZIP workflow.'],
 adminUpdate:['Перейти к обновлению','Жаңартуға өту','Review update'],
@@ -613,10 +621,33 @@ $('#maintenanceOpen').onclick=()=>{
  const select=$('#maintChoice')
  select.replaceChildren(...Object.entries(maintenanceActions).map(([k,v])=>new Option(maintText(v),k)))
  select.value="status"
- $('#maintOutput').textContent=''
+ $('#maintOutput').textContent=$('#serverAIAnswer').textContent=''
+ $('#serverAINext').hidden=true
  maintainControls(true);chooseMaintenance()
  $('#maintenanceBox').showModal()
  maintenanceState()
+}
+$('#serverAIAsk').onclick=async()=>{
+ if(maintBusy||!$('#serverAITask').value.trim())return
+ const button=$('#serverAIAsk'),out=$('#serverAIAnswer'),next=$('#serverAINext')
+ button.disabled=true
+ next.hidden=true
+ out.textContent=t('wait')
+ try{
+   const reply=await api('ai-maintenance',{},JSON.stringify({task:$('#serverAITask').value}))
+   out.textContent=reply.Explanation
+   if(['doctor','status','repair'].includes(reply.Action)){
+     next.hidden=false
+     next.onclick=()=>{
+       if(maintBusy)return
+       $('#maintChoice').value=reply.Action
+       chooseMaintenance()
+       $('#maintChoice').focus()
+     }
+   }
+ }catch(error){
+   out.textContent=t(error.message==='409'?'serverAIRunFirst':error.message==='412'?'serverAIConnect':'aiFailed')
+ }finally{button.disabled=false}
 }
 $('#maintChoice').onchange=chooseMaintenance
 $('#maintWord').oninput=()=>maintainControls(maintBusy)
@@ -752,7 +783,8 @@ async function sites(preferred,target=$('#owner').value){
  $('#user').title=c.User
  const switched=!!c.SwitchFiles&&signedInAs!==c.User
  $('#returnAdmin').hidden=!switched
- $('#openAISettings').hidden=c.Demo||signedInAs!==c.User
+ canUseAI=!!c.CanUseAI
+ $('#openAISettings').hidden=!canUseAI
  accountNames=(switched?[]:c.Users||[]).slice().sort((a,b)=>Number(b===c.User)-Number(a===c.User))
  $('#account').hidden=accountNames.length<2
  $('#owner').value=c.User
@@ -797,7 +829,7 @@ $('#errors').onclick=()=>run(async()=>{
  $('#logText').textContent=result.lines||t('emptyLog')
  $('#logs').showModal()
 })
-let metadata={}
+let metadata={},canUseAI=false
 async function load(){
  $('#health').hidden=true
  metadata={}
@@ -853,7 +885,7 @@ async function load(){
    $('#dbConflict').textContent=t('projectUnavailable')+' '+(e.folder?t('filenameEncoding').replace('{folder}',()=>e.folder):t(e.message))
    return
  }
- $('#liveEdit').hidden=$('#openAIChat').hidden=$('#files').hidden||!$('#returnAdmin').hidden
+ $('#liveEdit').hidden=$('#openAIChat').hidden=!canUseAI
  $('#choose').hidden=$('#export').hidden=false
  $('#export').textContent=t(meta.db?'exportWithDB':'export')
  $('#importDatabase').hidden=$('#dbArchiveHint').hidden=!meta.db||$('#files').hidden||!!meta.conflict
@@ -1070,7 +1102,7 @@ async function refreshAI(){
  $('#aiTaskPanel').hidden=aiSettingsOnly
  $('#aiConnected').hidden=!aiSettingsOnly
  if(connected){
-   $('#aiTarget').textContent=$('#site').value
+   $('#aiTarget').textContent=$('#site').value+($('#owner').value!==signedInAs?' · '+t('aiAdminKey'):'')
  }
 }
 async function aiAction(fn){
@@ -1113,7 +1145,9 @@ $('#disconnectAI').onclick=()=>aiAction(async()=>{
 $('#askAI').onclick=()=>{
  if(!$('#aiTaskText').value.trim())return
  aiAction(async()=>{
-   const response=await fetch(url('ai-edit'),{method:'POST',headers:{'X-CleverDrop':'1'},body:JSON.stringify({task:$('#aiTaskText').value})})
+   const context=url('ai-edit'),revision=current?.rev
+   const response=await fetch(context,{method:'POST',headers:{'X-CleverDrop':'1'},body:JSON.stringify({task:$('#aiTaskText').value})})
+   if(url('ai-edit')!==context||current?.rev!==revision||!$('#internalAI').open)return
    if(response.status===202){
      const options=[...$('#db').options].map(option=>option.value).filter(Boolean)
      fill('#aiExistingDB',options)

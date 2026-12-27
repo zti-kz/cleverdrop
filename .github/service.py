@@ -29,6 +29,7 @@ call("auth", b"", {"X-CD-User":"cdstudent","X-CD-Signature":sign.hexdigest()})
 assert call("sites")["Sites"] == ["lesson.test"]
 call("sites?owner=admin",code=403)
 call("maintenance",code=403)
+call("ai-maintenance",b'{"task":"Check the server"}',code=403)
 call("maintenance",b'{"action":"status"}',code=403)
 assert not call("sites")["Users"] and "SiteIndex" not in call("sites")
 assert not call("sites")["PanelManage"]
@@ -104,8 +105,9 @@ for _ in range(30):
         break
 else:
     raise AssertionError(report)
-assert "cleverdrop.service · active" in report["lines"],report
+assert "cleverdrop.service В· active" in report["lines"],report
 assert call("sites")["PanelManage"]=="https://drop.test:8083/cleverdrop-admin/index.php"
+call("ai-maintenance",b'{"task":"Check the server"}',code=412)
 switched=call("sites?owner=cdstudent")
 assert "SiteIndex" not in switched
 assert not switched["PanelManage"] and not switched["Users"] and switched["SwitchFiles"]
@@ -171,8 +173,8 @@ print("Student export, file + SQL publish and rollback verified")
 
 assert b"CleverDrop-Site: lesson.test" in source.read("PROJECT.md")
 params=q+"&rev="+rev
-call("checkpoint"+params,"До правки".encode())
-assert call("state"+q)["history"][0]["Label"]=="До правки"
+call("checkpoint"+params,"Р”Рѕ РїСЂР°РІРєРё".encode())
+assert call("state"+q)["history"][0]["Label"]=="Р”Рѕ РїСЂР°РІРєРё"
 for domain in ["other.test","lesson.test"]:
     patch=io.BytesIO()
     with zipfile.ZipFile(patch,"w") as z:
@@ -185,7 +187,7 @@ for domain in ["other.test","lesson.test"]:
         continue
     call("check"+params,data,code=400)
     result=call("check"+params+"&merge=yes",data)
-    assert result["summary"]=="New CSS" and not result["diff"].get("−")
+    assert result["summary"]=="New CSS" and not result["diff"].get("в€’")
     publish(params+"&merge=yes",data)
     assert (index.parent/"assets/theme.css").read_text()=="body{}"
     assert index.read_text().strip()=="demo" and not (index.parent/"CHANGES.md").exists()

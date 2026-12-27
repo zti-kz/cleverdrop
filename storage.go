@@ -34,6 +34,7 @@ type catalog struct {
 	Demo             bool
 	Users            []string
 	SwitchFiles      bool
+	CanUseAI         bool
 	PanelManage      string
 	SiteIndex        map[string][]string `json:"SiteIndex,omitempty"`
 }
@@ -63,9 +64,9 @@ func cli(kind, user string) (map[string]record, error) {
 }
 func inventory(user string, demo bool) (catalog, error) {
 	if demo {
-		return catalog{"student", []string{"portfolio.local"}, []string{}, true, nil, false, "", nil}, nil
+		return catalog{User: "student", Sites: []string{"portfolio.local"}, Databases: []string{}, Demo: true}, nil
 	}
-	c := catalog{user, []string{}, []string{}, false, nil, false, "", nil}
+	c := catalog{User: user, Sites: []string{}, Databases: []string{}}
 	if !account.MatchString(user) {
 		return c, invalid
 	}

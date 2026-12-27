@@ -22,7 +22,7 @@ func TestProposedSiteEdits(t *testing.T) {
 	stateDir = t.TempDir()
 	defer func() { stateDir, aiClient = previousDir, previousClient }()
 	p := project{User: "student", Domain: "lesson.test"}
-	keyFile := aiKeyPath(p.User)
+	keyFile := aiKeyPath("admin")
 	if err := os.MkdirAll(filepath.Dir(keyFile), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestProposedSiteEdits(t *testing.T) {
 	}
 	req := httptest.NewRequest("POST", "/api/ai-edit", strings.NewReader("{\"task\":\"Change the heading\"}"))
 	w := httptest.NewRecorder()
-	proposeSiteEdits(w, req, p, worker)
+	proposeSiteEdits(w, req, p, "admin", worker)
 	if calls != 2 || w.Code != 200 {
 		t.Fatal(calls, w.Code, w.Body.String())
 	}

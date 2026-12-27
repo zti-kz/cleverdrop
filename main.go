@@ -189,23 +189,31 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	var users []string
 	var contact string
-	if actor != user || mode == "ai-key" || mode == "ai-edit" || mode == "maintenance" || mode == "panel-log" || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
+	if actor != user || mode == "ai-key" || mode == "ai-maintenance" || mode == "ai-edit" || mode == "maintenance" || mode == "panel-log" || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
 		if s.demo && user != actor {
 			fail(403)
 			return
 		}
 		if !s.demo {
 			var err error
-			users, contact, err = allowed(actor, user, mode == "sites" || mode == "panel-log" || mode == "maintenance")
+			users, contact, err = allowed(actor, user, mode == "sites" || mode == "panel-log" || mode == "maintenance" || mode == "ai-maintenance")
 			if err != nil {
 				fail(403)
 				return
 			}
 		}
 	}
-	if mode == "panel-log" || mode == "maintenance" {
+	if mode == "panel-log" || mode == "maintenance" || mode == "ai-maintenance" {
 		if (post && mode == "panel-log") || s.demo || actor != user || actor != os.Getenv("CD_ADMIN") || len(users) == 0 {
 			fail(403)
+			return
+		}
+		if mode == "ai-maintenance" {
+			if !post {
+				fail(405)
+				return
+			}
+			aiMaintenance(w, r, actor)
 			return
 		}
 		if mode == "maintenance" {
@@ -228,8 +236,9 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		}
 		defer hold.Close()
 	}
+	adminAI := actor != "" && actor == os.Getenv("CD_ADMIN")
 	if mode == "ai-key" {
-		if s.demo || actor != user {
+		if s.demo || (actor != user && !adminAI) {
 			fail(403)
 			return
 		}
@@ -262,6 +271,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			renewal = readRenewal()
 		}
 		c.SwitchFiles = actor != user
+		c.CanUseAI = !s.demo && (actor == user || adminAI)
 		answer(w, struct {
 			catalog
 			ContactName string
@@ -307,11 +317,12 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	p := project{user, name, "", s.demo}
 	if mode == "ai-edit" {
-		if s.demo || actor != user || !post {
+		if s.demo || (actor != user && !adminAI) || !post {
 			fail(403)
 			return
 		}
-		aiEdit(w, r, p)
+		log.Printf("ai proposal actor=%q owner=%q site=%q", actor, user, name)
+		aiEdit(w, r, p, actor)
 		return
 	}
 	if mode == "logs" && !post && !s.demo {

@@ -300,3 +300,6 @@ body.busy #decision button{opacity:1}
 }
 
 .zipWorkflowHint{margin:0 0 12px;color:#ccc;line-height:1.5}
+
+#serverAITask{width:100%}
+#serverAIAnswer{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28vh;overflow:auto}

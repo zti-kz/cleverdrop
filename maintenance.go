@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -45,4 +47,57 @@ func maintenance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer(w, map[string]string{"request": id})
+}
+
+var diagnosisLine = regexp.MustCompile("^(OK    |FAIL  )[A-Za-z0-9 _().-]{1,100}$|^Failed checks: [0-9]+$")
+
+func aiMaintenance(w http.ResponseWriter, r *http.Request, admin string) {
+	var input struct{ Task string }
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&input) != nil ||
+		strings.TrimSpace(input.Task) == "" || len(input.Task) > 3000 || potentialSecret.MatchString(input.Task) {
+		http.Error(w, "Invalid diagnostic question", 400)
+		return
+	}
+	key, err := os.ReadFile(aiKeyPath(admin))
+	if err != nil {
+		http.Error(w, "OpenAI is not connected", 412)
+		return
+	}
+	data, err := os.ReadFile("/run/cleverdrop-maintenance.json")
+	var report struct {
+		Action, State string
+		Lines         []string
+	}
+	if err != nil || len(data) > 64<<10 || json.Unmarshal(data, &report) != nil || report.Action != "doctor" ||
+		(report.State != "done" && report.State != "error") {
+		http.Error(w, "Run diagnostics first", 409)
+		return
+	}
+	checks := []string{}
+	for _, line := range report.Lines {
+		if diagnosisLine.MatchString(line) && !potentialSecret.MatchString(line) {
+			checks = append(checks, line)
+		}
+		if len(checks) >= 35 {
+			break
+		}
+	}
+	if len(checks) == 0 {
+		http.Error(w, "No diagnostic results", 409)
+		return
+	}
+	var result struct{ Explanation, Action string }
+	err = aiCompletion(r, string(key),
+		"Explain the check results in the administrator's language. Do not invent details. Return JSON with explanation and action. Action must be doctor, status, repair or none. Recommend repair only for supported dependency, HTTPS or configuration failures. Do not provide commands, patches or credentials.",
+		map[string]any{"question": input.Task, "checks": checks}, &result, 800)
+	if err != nil || strings.TrimSpace(result.Explanation) == "" || len(result.Explanation) > 6000 {
+		http.Error(w, "OpenAI diagnosis unavailable", 502)
+		return
+	}
+	switch result.Action {
+	case "doctor", "status", "repair":
+	default:
+		result.Action = ""
+	}
+	answer(w, result)
 }
