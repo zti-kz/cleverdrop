@@ -75,7 +75,7 @@ func startTerminal(sid, user string) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	ctx, cancel := context.WithCancel(context.Background())
 	cmd := exec.CommandContext(ctx, "/usr/bin/ssh", "-F", "/dev/null", "-tt",
 		"-o", "StrictHostKeyChecking=yes", "-o", "UserKnownHostsFile="+known.Name(),
 		"-o", "GlobalKnownHostsFile=/dev/null", "-o", "UpdateHostKeys=no",
@@ -107,9 +107,9 @@ func startTerminal(sid, user string) error {
 				}
 			case <-tick.C:
 				session.mutex.Lock()
-				idle := time.Since(session.activity) > 3*time.Minute
+				disconnected := time.Since(session.activity) > 90*time.Second
 				session.mutex.Unlock()
-				if idle {
+				if disconnected {
 					cancel()
 					return
 				}
@@ -172,6 +172,7 @@ func terminalRequest(w http.ResponseWriter, r *http.Request, sid string) {
 		session.mutex.Lock()
 		defer session.mutex.Unlock()
 		if req.Action == "read" {
+			session.activity = time.Now()
 			answer(w, struct {
 				Data []byte
 				Done bool

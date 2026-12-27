@@ -88,8 +88,10 @@ independentDBRelease:['Импорт базы работает независим
 aiRelease:['Личный OpenAI, предложения правок, быстрый переход в HestiaCP и журнал ошибок сайта.','Жеке OpenAI, өзгерістер ұсыныстары, HestiaCP және сайт қателері журналы.','Personal OpenAI, proposed edits, HestiaCP shortcut, and site error log.'],
 liveEditTitle:['Работа через OpenAI API','OpenAI API арқылы жұмыс','Work through OpenAI API'],
 liveEditHint:['Опишите задачу в чате. После подтверждения правки появятся на рабочем сайте.','Тапсырманы чатта сипаттаңыз. Растаудан кейін өзгерістер сайтта пайда болады.','Describe the task in chat. After confirmation, the edits go live.'],
+zipWorkspace:['Работа с ZIP','ZIP архиві','Work with ZIP'],
+zipBack:['Вернуться к сайту','Сайтқа оралу','Back to site'],
 archivesTitle:['Работа с ZIP через внешний ИИ','ZIP арқылы сыртқы AI-мен жұмыс','Work with ZIP in an external AI chat'],
-zipWorkflowHint:['Скачайте ZIP, передайте его в выбранный чат с ИИ и загрузите изменённый архив обратно. API-ключ CleverDrop для этого способа не требуется.','ZIP архивін жүктеп, сыртқы AI чатына жіберіңіз, содан кейін өңделген архивті кері жүктеңіз.','Download a ZIP, give it to your preferred AI chat, and upload the edited archive here.'],
+zipWorkflowHint:['Для работы с ZIP личный API-ключ не требуется.','ZIP үшін жеке API кілті қажет емес.','A personal API key is optional for the ZIP workflow.'],
 integrationsTitle:['Подключения','Қосылымдар','Integrations'],
 aiDatabaseOffer:['Для этой задачи нужна база MariaDB. Выберите существующую или создайте новую.','Бұл тапсырмаға MariaDB қажет. Дерекқорды таңдаңыз немесе жасаңыз.','This task needs MariaDB. Choose an existing database or create one.'],
 aiBindDatabase:['Привязать выбранную базу','Таңдалған дерекқорды байланыстыру','Link selected database'],
@@ -101,6 +103,9 @@ aiConnected:['Личный ключ OpenAI подключён.','Жеке OpenAI
 aiChat:['Чат с ИИ','AI чаты','AI chat'],
 aiConnectHint:['Подключите свой API-ключ OpenAI. Запросы оплачиваются вашим API-проектом.','Өзіңіздің OpenAI API кілтіңізді қосыңыз.','Connect your own OpenAI API key. Your API project pays for requests.'],
 aiGetKey:['Создать ключ OpenAI ↗','OpenAI кілтін жасау ↗','Create OpenAI key ↗'],
+aiPasteKey:['Вставить из буфера','Буферден қою','Paste from clipboard'],
+aiPasteManual:['Браузер не дал доступ к буферу. Вставьте ключ в поле через Ctrl+V или ⌘V.','Буферге қолжетімсіз. Кілтті Ctrl+V немесе ⌘V арқылы қойыңыз.','Clipboard access unavailable. Paste the key with Ctrl+V or ⌘V.'],
+aiPasteInvalid:['В буфере нет подходящего API-ключа.','Буферде жарамды API кілті жоқ.','No valid API key found in the clipboard.'],
 aiKeyLabel:['API-ключ','API кілті','API key'],
 aiConnectButton:['Проверить и сохранить','Тексеру және сақтау','Verify and save'],
 aiTaskLabel:['Что изменить на сайте?','Сайтта нені өзгерту керек?','What should change on the site?'],
@@ -158,7 +163,7 @@ emptySites:['У этого пользователя пока нет доступ
 releaseActions:['Обновление из окна релизов и раздела обновлений HestiaCP без ввода домена.','Домен енгізбей, шығарылымдар терезесінен және HestiaCP жаңартуларынан жаңарту.','Update from Releases or HestiaCP Updates without typing the domain.'],
 adminToolsRelease:['SSH-терминал администратора и уточнение предложенных правок ИИ.','Әкімші SSH терминалы және AI өзгерістерін нақтылау.','Administrator SSH terminal and refinement of proposed AI edits.'],
 refineAI:['Уточнить задачу','Тапсырманы нақтылау','Refine task'],
-sshSessionHint:['Локальный SSH на порту 22. Сессия закрывается через 3 минуты без ввода.','22-порттағы жергілікті SSH. Сеанс 3 минут әрекетсіздіктен кейін жабылады.','Local SSH on port 22. The session closes after three minutes without input.'],
+sshSessionHint:['Локальный SSH на порту 22. Держите окно открытым, пока работаете.','22-порттағы жергілікті SSH. Жұмыс кезінде терезені ашық ұстаңыз.','Local SSH on port 22. Keep this window open while working.'],
 terminalTitle:['SSH-терминал','SSH терминалы','SSH terminal'],
 sshUser:['Пользователь SSH','SSH пайдаланушысы','SSH user'],
 sshConnect:['Подключиться','Қосылу','Connect'],
@@ -455,7 +460,7 @@ async function run(fn){
    $('#publish').disabled=$('#publishDB').disabled=$('#publishBoth').disabled=true
    if(e.message==='401'){
      document.body.classList.add('signed-out');$('#welcome').hidden=false
-     $('#workspaceUpdate').hidden=$('#workspaceSidebar').hidden=$('#openAISettings').hidden=$('#hestiaAdmin').hidden=$('#maintenanceOpen').hidden=$('#returnAdmin').hidden=$('#adminUpdate').hidden=$('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
+     $('#workspaceSidebar').hidden=$('#openAISettings').hidden=$('#hestiaAdmin').hidden=$('#maintenanceOpen').hidden=$('#returnAdmin').hidden=$('#adminUpdate').hidden=$('#dashboard').hidden=$('#project').hidden=$('#logout').hidden=true
      message('')
    }else message(t(e.message),true)
  }finally{setBusy(false)}
@@ -533,7 +538,6 @@ $('#panelLog').onclick=async()=>{
  }catch{if(seq===historyRequest&&!btn.hidden){box.textContent=t('error');box.hidden=false}}
  finally{btn.disabled=false}
 }
-$('#workspaceUpdate').onclick=()=>$('#updates').click()
 async function refreshHistory(){
  resetPanelLog()
  const seq=++historyRequest
@@ -870,6 +874,8 @@ async function sites(preferred,target=$('#owner').value){
  metadata={}
  $('#health').hidden=true
  reset();current=null;$('#project').hidden=true
+ $('#workspaceZIP').hidden=true
+ setZIPWorkspace(false)
  $('#dbBox').hidden=true
  $('#workspaceSidebar').hidden=false
  $('#internalAI').close()
@@ -878,7 +884,7 @@ async function sites(preferred,target=$('#owner').value){
  const hestia=$('#hestiaAdmin')
  hestia.hidden=!c.PanelManage
  hestia.dataset.panel=c.PanelManage?new URL('/',c.PanelManage).href:''
- $('#workspaceUpdate').hidden=$('#maintenanceOpen').hidden=$('#panelLog').hidden=!c.PanelManage
+ $('#maintenanceOpen').hidden=$('#panelLog').hidden=!c.PanelManage
  if(c.PanelManage)$('#adminUpdate').href=c.PanelManage
  else $('#adminUpdate').removeAttribute('href')
  document.body.classList.remove('signed-out');$('#welcome').hidden=true;$('#dashboard').hidden=false
@@ -944,6 +950,7 @@ async function sites(preferred,target=$('#owner').value){
  $('#emptySites').hidden=!!c.Sites.length
  if(!c.Sites.length)return
  $('#dbBox').hidden=$('#project').hidden=false
+ $('#workspaceZIP').hidden=false
  await load()
 }
 $('#closeLogs').ariaLabel=t('closeDialog')
@@ -1046,9 +1053,27 @@ async function load(){
    row.append(b);$('#versions').append(row)
  }
 }
+function setZIPWorkspace(active){
+ $('#siteWorkspace').classList.toggle('zipWorkspace',active)
+ $('#archives').hidden=!active
+ $('#workspaceZIP').setAttribute('aria-pressed',String(active))
+}
+$('#workspaceZIP').onclick=()=>{
+ if($('#project').hidden)return
+ $('#internalAI').close()
+ reset()
+ setZIPWorkspace(true)
+ $('#closeZIP').focus()
+}
+$('#closeZIP').onclick=()=>{
+ if(!$('#walk').hidden)$('#skipGuide').click()
+ reset()
+ setZIPWorkspace(false)
+ $('#workspaceZIP').focus()
+}
 let guideStep=1
 function startGuide(){
- $("#archives").open=true
+ setZIPWorkspace(true)
  guideStep=1;$('#walk').hidden=false;localStorage.cdIntro='1';guideText()
 }
 const narrowGuide=matchMedia('(max-width:900px)')
@@ -1081,7 +1106,7 @@ function guideText(){
  if(guideStep===4)$('#skipGuide').focus({preventScroll:true})
 }
 $('#guide').onclick=startGuide
-$('#continueGuide').onclick=()=>{guideStep++;guideText()}
+$('#continueGuide').onclick=()=>{guideStep++;if(guideStep===4)setZIPWorkspace(false);guideText()}
 $('#skipGuide').onclick=()=>{
  clearGuide();$('#walk').hidden=true;$('#overview').before($('#walk'))
 }
@@ -1236,6 +1261,7 @@ async function refreshAI(){
  $('#aiWork').hidden=!connected
  $('#aiTaskPanel').hidden=aiSettingsOnly
  $('#aiConnected').hidden=!aiSettingsOnly
+ $('#disconnectAI').hidden=!aiSettingsOnly
  if(connected){
    $('#aiTarget').textContent=$('#site').value+($('#owner').value!==signedInAs?' · '+t('aiAdminKey'):'')
  }
@@ -1253,7 +1279,7 @@ function openAIDialog(settingsOnly){
  $('#internalAITitle').textContent=t(settingsOnly?'aiSettings':'aiChat')
  $('#aiTaskText').value=''
  $('#aiDatabaseOffer').hidden=true
- $('#aiConnect').hidden=$('#aiWork').hidden=true
+ $('#aiConnect').hidden=$('#aiWork').hidden=$('#disconnectAI').hidden=true
  const dialog=$('#internalAI')
  if(dialog.open)dialog.close()
  dialog.classList.toggle('workspaceChat',!settingsOnly)
@@ -1279,11 +1305,31 @@ $('#refineAI').onclick=()=>{
  field.setSelectionRange(field.value.length,field.value.length)
 }
 $('#openAISettings').onclick=()=>openAIDialog(true)
+$('#pasteAIKey').onclick=async()=>{
+ const field=$('#personalAIKey'),dialog=$('#internalAI')
+ try{
+   const key=(await navigator.clipboard.readText()).trim()
+   if(!dialog.open||$('#aiConnect').hidden)return
+   if(!/^sk-[A-Za-z0-9_-]+$/.test(key)||key.length>field.maxLength){
+     $('#aiStatus').textContent=t('aiPasteInvalid')
+     field.focus()
+     return
+   }
+   field.value=key
+   $('#aiStatus').textContent=''
+   field.focus()
+ }catch{
+   if(!dialog.open||$('#aiConnect').hidden)return
+   $('#aiStatus').textContent=t('aiPasteManual')
+   field.focus()
+ }
+}
 $('#saveAIKey').onclick=()=>aiAction(async()=>{
  await api('ai-key',{},JSON.stringify({key:$('#personalAIKey').value}))
  await refreshAI()
 })
 $('#disconnectAI').onclick=async()=>{
+ if(!aiSettingsOnly)return
  if(!await ask('aiDisconnect',t('aiDeleteConfirm')))return
  await aiAction(async()=>{
    await api('ai-key',{},JSON.stringify({disconnect:true}))

@@ -226,7 +226,20 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 				fail(405)
 				return
 			}
-			terminalRequest(w, r, value(r, "sid"))
+			sid := value(r, "sid")
+			s.mu.Lock()
+			current, ok := s.sessions[sid]
+			if ok && current.user == actor && time.Until(current.until) > 0 && time.Until(current.until) < 10*time.Minute {
+				s.sessions[sid] = session{actor, time.Now().Add(20 * time.Minute)}
+				cookie(w, "sid", sid, 1200)
+			}
+			s.mu.Unlock()
+			if !ok || current.user != actor || time.Until(current.until) <= 0 {
+				closeTerminal(sid)
+				fail(401)
+				return
+			}
+			terminalRequest(w, r, sid)
 			return
 		}
 		if mode == "ai-maintenance" {

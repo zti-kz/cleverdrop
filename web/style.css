@@ -258,7 +258,7 @@ body.busy #decision button{opacity:1}
 
 #panelEvents{max-height:240px;overflow:auto;padding:10px;background:#222;font-size:13px}
 
-#maintenanceBox{width:min(520px,94vw)}
+#maintenanceBox{width:min(640px,94vw)}
 #maintenanceBox select,#maintWord{width:100%}
 #maintWord{margin:8px 0 16px}
 #maintOutput{white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto;line-height:1.6}
@@ -276,8 +276,6 @@ body.busy #decision button{opacity:1}
 #liveEdit h2{font-size:17px;margin:0 0 6px}
 #liveEdit p{margin:0}
 #archives{margin:18px 0}
-#archives>summary{cursor:pointer;padding:9px 12px;border:1px solid var(--line);border-radius:4px;font-weight:600}
-#archives[open]>summary{margin-bottom:12px}
 #archives #guide{margin-bottom:12px}
 
 #siteWorkspace{display:grid;grid-template-columns:minmax(180px,230px) minmax(0,1fr);gap:24px;align-items:start}
@@ -310,7 +308,7 @@ body.busy #decision button{opacity:1}
 #sshForm label{display:grid;gap:4px}
 #sshScreen{overflow:auto;max-width:100%}
 
-.maintenanceTools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.maintenanceTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}
 .maintenanceTools button[aria-pressed=true]{background:#234052;border-color:#5a9bc2}
 #maintOperations>label,#serverAI>label{display:grid;gap:6px}
 #maintOutput:empty,#maintHint:empty,#serverAIAnswer:empty,#sshState:empty,#sshScreen:empty{display:none}
@@ -326,5 +324,26 @@ body.busy #decision button{opacity:1}
 
 #maintLimitResult:empty{display:none}
 #maintenanceBox .maintenanceTools{border-bottom:1px solid var(--line);padding-bottom:12px}
-#maintenanceBox #openSSHTerminal{margin-inline-start:auto}
+#maintenanceBox .maintenanceTools button{width:100%;min-width:0;min-height:40px;margin:0;padding:7px 6px;text-align:center;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:560px){
+ #maintenanceBox .maintenanceTools{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 #maintLimits>p,#serverAIHint{line-height:1.55}
+
+#workspaceZIP{width:100%;margin-top:10px;text-align:left}
+#workspaceZIP[aria-pressed=true]{background:#234052;border-color:#5a9bc2}
+.archiveHeading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.archiveHeading h2{font-size:18px;margin:0}
+.zipWorkspace #liveEdit,.zipWorkspace #workspaceChat,.zipWorkspace #overview,.zipWorkspace #dbManagement,.zipWorkspace #changes,.zipWorkspace #account,.zipWorkspace #newSite{display:none!important}
+
+.aiKeyActions{display:flex;flex-wrap:wrap;gap:8px}
+
+#project:has(#workspaceChat>dialog[open]) #liveEdit{display:none}
+.aiTaskActions{display:flex;justify-content:flex-end;margin-top:12px}
+#aiStatus:empty{display:none}
+#aiTarget{color:#b8c4ce;margin-bottom:14px}
+#internalAI #disconnectAI{margin-top:8px;border-color:#805054}
+#archives .actions{margin-top:12px}
+@media(max-width:560px){
+ .aiTaskActions>button{width:100%}
+}
