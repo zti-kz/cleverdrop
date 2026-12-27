@@ -108,6 +108,10 @@ aiPasteManual:['Браузер не дал доступ к буферу. Вст�
 aiPasteInvalid:['В буфере нет подходящего API-ключа.','Буферде жарамды API кілті жоқ.','No valid API key found in the clipboard.'],
 aiKeyLabel:['API-ключ','API кілті','API key'],
 aiConnectButton:['Проверить и сохранить','Тексеру және сақтау','Verify and save'],
+aiSend:['Отправить','Жіберу','Send'],
+aiShortcut:['Ctrl+Enter или ⌘+Enter','Ctrl+Enter немесе ⌘+Enter','Ctrl+Enter or ⌘+Enter'],
+aiYou:['Вы','Сіз','You'],
+aiDraftReady:['Правки готовы к проверке. Проверьте список изменений перед публикацией.','Өзгерістер дайын. Жариялау алдында тізімді тексеріңіз.','Edits are ready for review. Check the changes before publishing.'],
 aiTaskLabel:['Что изменить на сайте?','Сайтта нені өзгерту керек?','What should change on the site?'],
 aiSendHint:['OpenAI получит задачу и список файлов сайта. ИИ сам выберет нужные файлы и предложит правки.','Тапсырма мен файлдар тізімі OpenAI қызметіне жіберіледі. AI қажетті файлдарды таңдайды.','OpenAI receives your task and the list of site files. It selects which files to read and proposes edits.'],
 aiPropose:['Предложить правки','Өзгерістерді ұсыну','Propose edits'],
@@ -115,6 +119,17 @@ aiDisconnect:['Удалить API-ключ','API кілтін жою','Delete AP
 aiDeleteConfirm:['Удалить сохранённый ключ из CleverDrop? Чат станет недоступен до подключения нового ключа.','CleverDrop ішіндегі кілтті жою керек пе? Жаңа кілт қосылғанша чат қолжетімсіз болады.','Delete the saved key from CleverDrop? Chat will be unavailable until you connect another key.'],
 aiKeyDeleted:['API-ключ удалён','API кілті жойылды','API key deleted'],
 aiNoChanges:['ИИ не предложил изменений. Уточните задачу.','AI өзгеріс ұсынбады.','No edits proposed. Refine the task.'],
+aiScanning:['Читаем список файлов сайта…','Сайт файлдарының тізімі оқылуда…','Listing site files…'],
+aiPlanning:['OpenAI выбирает файлы для задачи…','OpenAI қажетті файлдарды таңдауда…','OpenAI is selecting files…'],
+aiReading:['Читаем выбранные файлы…','Таңдалған файлдар оқылуда…','Reading selected files…'],
+aiGenerating:['OpenAI готовит правки…','OpenAI өзгерістерді дайындауда…','OpenAI is preparing edits…'],
+aiPreparing:['Готовим список изменений…','Өзгерістер тізімі дайындалуда…','Preparing changes for review…'],
+aiAuthError:['OpenAI отклонил ключ или доступ к модели. Проверьте подключение OpenAI.','OpenAI кілтті немесе модельге қатынауды қабылдамады.','OpenAI rejected the key or model access. Check the connection.'],
+aiQuotaError:['OpenAI ограничил запрос. Проверьте баланс, квоту и частоту запросов.','OpenAI сұрауды шектеді. Баланс пен квотаны тексеріңіз.','OpenAI limited the request. Check API balance, quota, and request rate.'],
+aiProviderError:['OpenAI вернул ошибку. Повторите запрос позже.','OpenAI қатесі. Кейін қайталаңыз.','OpenAI returned an error. Try again later.'],
+aiPlanError:['Не удалось получить список нужных файлов от OpenAI. Уточните задачу.','OpenAI қажетті файлдар тізімін бере алмады.','Could not get a file plan from OpenAI. Refine the task.'],
+aiDraftError:['OpenAI вернул неполный набор правок. Попробуйте разделить задачу на части.','OpenAI толық өзгерістерді бере алмады.','OpenAI returned incomplete edits. Try a smaller task.'],
+aiFileError:['CleverDrop не смог обработать файлы для этой задачи. Возможные причины — размер файлов, права доступа или чувствительные данные.','CleverDrop файлдарды өңдей алмады.','CleverDrop could not process the files. Check size, permissions, or sensitive data.'],
 aiFailed:['Запрос не выполнен. Проверьте ключ, баланс и выбранные файлы.','Сұрау орындалмады. Кілтті, балансты және файлдарды тексеріңіз.','Request failed. Check your key, balance, and selected files.'],
 filenameRelease:['Показ папки с неподдерживаемой кодировкой имён.','Атаулар кодтауы қолдау таппайтын қалтаны көрсету.','Show the folder containing filenames with unsupported encoding.'],
 filenameEncoding:['В папке {folder} есть файлы со старой кодировкой имён. Откройте «Файлы», чтобы проверить папку.','{folder} қалтасында атаулары ескі кодтаудағы файлдар бар. Қалтаны «Файлдар» бөлімінен тексеріңіз.','Some filenames in {folder} use an unsupported encoding. Open Files to inspect the folder.'],
@@ -1255,6 +1270,28 @@ async function check(data){
  $('#review').scrollIntoView({block:'nearest'})
 }
 let aiSettingsOnly=false
+const aiThreads=new Map()
+function aiThreadKey(){return JSON.stringify([signedInAs,$('#owner').value,$('#site').value])}
+function addAIMessage(key,role,text){
+ const thread=aiThreads.get(key)||[]
+ thread.push({role,text})
+ aiThreads.set(key,thread.slice(-20))
+ if(key===aiThreadKey())renderAIThread()
+}
+function renderAIThread(){
+ const log=$('#aiConversation'),messages=aiThreads.get(aiThreadKey())||[]
+ log.replaceChildren()
+ for(const {role,text} of messages){
+   const item=document.createElement('article'),name=document.createElement('strong'),body=document.createElement('p')
+   item.className=role==='user'?'aiMessage fromUser':'aiMessage'
+   name.textContent=role==='user'?t('aiYou'):t('aiChat')
+   body.textContent=text
+   item.append(name,body)
+   log.append(item)
+ }
+ log.hidden=!messages.length
+ log.scrollTop=log.scrollHeight
+}
 async function refreshAI(){
  const {connected}=await api('ai-key')
  $('#aiConnect').hidden=connected
@@ -1264,6 +1301,7 @@ async function refreshAI(){
  $('#disconnectAI').hidden=!aiSettingsOnly
  if(connected){
    $('#aiTarget').textContent=$('#site').value+($('#owner').value!==signedInAs?' · '+t('aiAdminKey'):'')
+   if(!aiSettingsOnly)renderAIThread()
  }
 }
 async function aiAction(fn){
@@ -1337,11 +1375,36 @@ $('#disconnectAI').onclick=async()=>{
    $('#aiStatus').textContent=t('aiKeyDeleted')
  })
 }
+$('#aiTaskText').addEventListener('keydown',event=>{
+ if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)&&!event.isComposing){
+   event.preventDefault()
+   $('#askAI').click()
+ }
+})
 $('#askAI').onclick=()=>{
- if(!$('#aiTaskText').value.trim())return
+ if($('#internalAI').inert||locked||!$('#aiTaskText').value.trim())return
  aiAction(async()=>{
-   const context=url('ai-edit'),revision=current?.rev,task=$('#aiTaskText').value
-   const response=await fetch(context,{method:'POST',headers:{'X-CleverDrop':'1'},body:JSON.stringify({task})})
+   const context=url('ai-edit'),revision=current?.rev,task=$('#aiTaskText').value,key=aiThreadKey()
+   addAIMessage(key,'user',task)
+   const job=crypto.randomUUID(),headers={'X-CD-Job':job}
+   const started=Date.now()
+   let done=false,timer
+   const poll=async()=>{
+     if(done||url('ai-edit')!==context||!$('#internalAI').open)return
+     try{
+       const progress=await fetch(context.replace('/api/ai-edit?','/api/progress?'),{headers})
+       const stage=await progress.json()
+       if(!done&&['aiScanning','aiPlanning','aiReading','aiGenerating','aiPreparing'].includes(stage)){
+         $('#aiStatus').textContent=t(stage)+' · '+Math.floor((Date.now()-started)/1000)+' s'
+       }
+     }catch{}
+     if(!done)timer=setTimeout(poll,800)
+   }
+   timer=setTimeout(poll,350)
+   let response
+   try{response=await fetch(context,{method:'POST',headers:{...headers,'X-CleverDrop':'1'},body:JSON.stringify({task})})}
+   finally{done=true;clearTimeout(timer)}
+   $('#aiStatus').textContent=''
    if(url('ai-edit')!==context||current?.rev!==revision||!$('#internalAI').open)return
    if(response.status===202){
      const options=[...$('#db').options].map(option=>option.value).filter(Boolean)
@@ -1351,11 +1414,18 @@ $('#askAI').onclick=()=>{
      $('#aiStatus').textContent=''
      return
    }
-   if(response.status===204){$('#aiStatus').textContent=t('aiNoChanges');return}
-   if(!response.ok)throw Error()
+   if(response.status===204){addAIMessage(key,'assistant',t('aiNoChanges'));return}
+   if(!response.ok){
+     let code
+     try{code=(await response.json()).code}catch{}
+     const known=['aiAuthError','aiQuotaError','aiProviderError','aiPlanError','aiDraftError']
+     const label=known.includes(code)?code:response.status===422?'aiFileError':response.status===412?'serverAIConnect':'aiFailed'
+     addAIMessage(key,'assistant',t(label))
+     return
+   }
    const file=await response.blob()
-   $('#internalAI').close()
    await run(()=>check({file,name:'AI.zip',ai:true,task}))
+   if(!$('#review').hidden)addAIMessage(key,'assistant',t('aiDraftReady'))
  })
 }
 async function linkFromChat(create){

@@ -180,7 +180,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reportStage := func(string) {}
-	if mode == "export" && len(job) == 36 {
+	if (mode == "export" || mode == "ai-edit") && len(job) == 36 {
 		if _, busy := s.jobs.LoadOrStore(key, "preparing"); busy {
 			fail(409)
 			return
@@ -356,7 +356,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		log.Printf("ai proposal actor=%q owner=%q site=%q", actor, user, name)
-		aiEdit(w, r, p, actor)
+		aiEdit(w, r, p, actor, reportStage)
 		return
 	}
 	if mode == "logs" && !post && !s.demo {

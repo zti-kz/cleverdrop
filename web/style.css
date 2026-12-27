@@ -347,3 +347,15 @@ body.busy #decision button{opacity:1}
 @media(max-width:560px){
  .aiTaskActions>button{width:100%}
 }
+
+#aiConversation{display:grid;gap:10px;max-height:40vh;overflow:auto;padding:3px 1px 10px}
+.aiMessage{width:fit-content;max-width:min(92%,650px);padding:10px 13px;background:#323638;border:1px solid #464b4d;border-radius:8px;overflow-wrap:anywhere}
+.aiMessage.fromUser{justify-self:end;background:#263e4d;border-color:#406076}
+.aiMessage strong{font-size:12px;color:#cad8df}
+#internalAI .aiMessage p{white-space:pre-wrap;color:inherit;margin:5px 0 0}
+.aiComposer{border:1px solid #505659;border-radius:8px;background:#292d2f;padding:10px 12px}
+#internalAI .aiComposer label{margin:0}
+.aiComposer textarea{display:block;resize:vertical;border:0;background:#212426;padding:10px}
+.aiComposer .aiTaskActions{align-items:center;justify-content:space-between;gap:8px}
+.aiShortcut,.aiPrivacy{color:#bfc8cb}
+.aiPrivacy{display:block;margin-top:8px}

@@ -39,12 +39,12 @@ func TestProposedSiteEdits(t *testing.T) {
 		if !bytes.Contains(b, []byte("Change the heading")) {
 			t.Fatal("missing task")
 		}
-		answer := "{\"paths\":[\"index.html\"]}"
+		answer := "{\"paths\":[\"index.html\",\"style.css\"]}"
 		if calls == 2 {
 			if !bytes.Contains(b, []byte("Original heading")) {
 				t.Fatal("missing file")
 			}
-			answer = "{\"summary\":\"Updated the heading\",\"files\":{\"index.html\":\"<h1>New heading</h1>\",\"theme.css\":\"h1{color:navy}\"}}"
+			answer = "{\"summary\":\"Updated the heading\",\"files\":{\"index.html\":\"<h1>New heading</h1>\",\"theme.css\":\"h1{color:navy}\"},\"appendCSS\":{\"style.css\":\".cards{gap:8px}\"}}"
 		}
 		encoded, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": answer}}}})
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(encoded))}, nil
@@ -52,14 +52,14 @@ func TestProposedSiteEdits(t *testing.T) {
 	worker := func(_ project, mode string, in io.Reader, out io.Writer) error {
 		switch mode {
 		case "ai-list":
-			_, err := io.WriteString(out, "[\"index.html\"]")
+			_, err := io.WriteString(out, "[\"index.html\",\"style.css\"]")
 			return err
 		case "ai-read":
 			b, _ := io.ReadAll(in)
-			if string(b) != "[\"index.html\"]" {
+			if string(b) != "[\"index.html\",\"style.css\"]" {
 				t.Fatal(string(b))
 			}
-			_, err := io.WriteString(out, "{\"index.html\":\"Original heading\"}")
+			err := json.NewEncoder(out).Encode(map[string]string{"index.html": "Original heading", "style.css": strings.Repeat("/* style */\n", 6500)})
 			return err
 		case "ai-new":
 			b, _ := io.ReadAll(in)
@@ -74,7 +74,7 @@ func TestProposedSiteEdits(t *testing.T) {
 	}
 	req := httptest.NewRequest("POST", "/api/ai-edit", strings.NewReader("{\"task\":\"Change the heading\"}"))
 	w := httptest.NewRecorder()
-	proposeSiteEdits(w, req, p, "admin", worker)
+	proposeSiteEdits(w, req, p, "admin", worker, func(string) {})
 	if calls != 2 || w.Code != 200 {
 		t.Fatal(calls, w.Code, w.Body.String())
 	}
@@ -82,7 +82,16 @@ func TestProposedSiteEdits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"public_html/index.html", "public_html/theme.css", "PROJECT.md", "CHANGES.md"} {
+	css, err := z.Open("public_html/style.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cssData, err := io.ReadAll(css)
+	css.Close()
+	if err != nil || len(cssData) < 73_000 || !bytes.HasSuffix(cssData, []byte(".cards{gap:8px}\n")) {
+		t.Fatal("large CSS change was not preserved")
+	}
+	for _, name := range []string{"public_html/index.html", "public_html/theme.css", "public_html/style.css", "PROJECT.md", "CHANGES.md"} {
 		f, err := z.Open(name)
 		if err != nil {
 			t.Fatal(err)
