@@ -28,6 +28,7 @@ sign = hmac.new(key, (cookies["__Host-cdstate"]+".cdstudent").encode(), hashlib.
 call("auth", b"", {"X-CD-User":"cdstudent","X-CD-Signature":sign.hexdigest()})
 assert call("sites")["Sites"] == ["lesson.test"]
 call("sites?owner=admin",code=403)
+call("terminal",b'{"action":"open","user":"root"}',code=403)
 call("maintenance",code=403)
 call("ai-maintenance",b'{"task":"Check the server"}',code=403)
 call("maintenance",b'{"action":"status"}',code=403)
@@ -108,6 +109,8 @@ else:
 assert "cleverdrop.service · active" in report["lines"],report
 assert call("sites")["PanelManage"]=="https://drop.test:8083/cleverdrop-admin/index.php"
 call("ai-maintenance",b'{"task":"Check the server"}',code=412)
+call("terminal",b'{"action":"open","user":"root@remote"}',code=400)
+call("terminal",b'{"action":"read"}',code=410)
 switched=call("sites?owner=cdstudent")
 assert "SiteIndex" not in switched
 assert not switched["PanelManage"] and not switched["Users"] and switched["SwitchFiles"]

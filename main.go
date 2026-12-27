@@ -131,6 +131,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 				fail(405)
 				return
 			}
+			closeTerminal(value(r, "sid"))
 			delete(s.sessions, sid)
 			cookie(w, "sid", "", -1)
 			answer(w, true)
@@ -189,23 +190,31 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	var users []string
 	var contact string
-	if actor != user || mode == "ai-key" || mode == "ai-maintenance" || mode == "ai-edit" || mode == "maintenance" || mode == "panel-log" || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
+	if actor != user || mode == "ai-key" || mode == "terminal" || mode == "ai-maintenance" || mode == "ai-edit" || mode == "maintenance" || mode == "panel-log" || mode == "course" || mode == "sites" || mode == "files" || mode == "database" {
 		if s.demo && user != actor {
 			fail(403)
 			return
 		}
 		if !s.demo {
 			var err error
-			users, contact, err = allowed(actor, user, mode == "sites" || mode == "panel-log" || mode == "maintenance" || mode == "ai-maintenance")
+			users, contact, err = allowed(actor, user, mode == "sites" || mode == "panel-log" || mode == "maintenance" || mode == "ai-maintenance" || mode == "terminal")
 			if err != nil {
 				fail(403)
 				return
 			}
 		}
 	}
-	if mode == "panel-log" || mode == "maintenance" || mode == "ai-maintenance" {
+	if mode == "panel-log" || mode == "maintenance" || mode == "ai-maintenance" || mode == "terminal" {
 		if (post && mode == "panel-log") || s.demo || actor != user || actor != os.Getenv("CD_ADMIN") || len(users) == 0 {
 			fail(403)
+			return
+		}
+		if mode == "terminal" {
+			if !post {
+				fail(405)
+				return
+			}
+			terminalRequest(w, r, value(r, "sid"))
 			return
 		}
 		if mode == "ai-maintenance" {

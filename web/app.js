@@ -154,6 +154,14 @@ noDomains:['Нет сайтов','Сайт жоқ','No sites'],
 noMatch:['Совпадений нет','Сәйкестік жоқ','No matches'],
 emptySites:['У этого пользователя пока нет доступных сайтов.','Бұл пайдаланушыда әзірше қолжетімді сайттар жоқ.','This user has no available sites yet.'],
 releaseActions:['Обновление из окна релизов и раздела обновлений HestiaCP без ввода домена.','Домен енгізбей, шығарылымдар терезесінен және HestiaCP жаңартуларынан жаңарту.','Update from Releases or HestiaCP Updates without typing the domain.'],
+adminToolsRelease:['SSH-терминал администратора и уточнение предложенных правок ИИ.','Әкімші SSH терминалы және AI өзгерістерін нақтылау.','Administrator SSH terminal and refinement of proposed AI edits.'],
+refineAI:['Уточнить задачу','Тапсырманы нақтылау','Refine task'],
+sshSessionHint:['Локальный SSH на порту 22. Сессия закрывается через 3 минуты без ввода.','22-порттағы жергілікті SSH. Сеанс 3 минут әрекетсіздіктен кейін жабылады.','Local SSH on port 22. The session closes after three minutes without input.'],
+terminalTitle:['SSH-терминал','SSH терминалы','SSH terminal'],
+sshUser:['Пользователь SSH','SSH пайдаланушысы','SSH user'],
+sshConnect:['Подключиться','Қосылу','Connect'],
+sshClosed:['SSH-сессия завершена.','SSH сеансы аяқталды.','SSH session closed.'],
+sshUnavailable:['Не удалось подключить терминал. Проверьте, принимает ли SSH локальные подключения на порту 22.','SSH қосылымын тексеріңіз.','Cannot start the terminal. Check local SSH on port 22.'],
 serverAITitle:['Помощник по серверу','Сервер көмекшісі','Server assistant'],
 serverAIHint:['Сначала запустите «Диагностику». В OpenAI отправятся ваш вопрос и результаты проверок.','Диагностиканы іске қосыңыз. Сұрақ пен тексеру нәтижелері OpenAI қызметіне жіберіледі.','Run Diagnostics first. Your question and check results are sent to OpenAI.'],
 serverAIQuestion:['Вопрос о сервере','Сервер туралы сұрақ','Question about the server'],
@@ -649,6 +657,57 @@ $('#serverAIAsk').onclick=async()=>{
    out.textContent=t(error.message==='409'?'serverAIRunFirst':error.message==='412'?'serverAIConnect':'aiFailed')
  }finally{button.disabled=false}
 }
+let sshEmulator,sshGeneration=0,sshOpening=false
+function sshAPI(action,extra={}){
+ return api('terminal',{},JSON.stringify({action,...extra}))
+}
+$('#openSSHTerminal').onclick=()=>{
+ $('#maintenanceBox').close()
+ $('#sshTerminal').showModal()
+}
+$('#sshTerminal').addEventListener('close',()=>{
+ sshGeneration++
+ sshEmulator?.dispose()
+ sshEmulator=null
+ $('#sshForm').hidden=false
+ $('#sshState').textContent=''
+ if(!sshOpening)sshAPI('close').catch(()=>{})
+})
+$('#sshForm').onsubmit=async event=>{
+ event.preventDefault()
+ if(sshOpening||sshEmulator)return
+ sshOpening=true
+ const id=++sshGeneration
+ $('#sshState').textContent=t('wait')
+ try{
+   await sshAPI('open',{user:$('#sshUser').value})
+   if(id!==sshGeneration){await sshAPI('close');return}
+   sshEmulator=new Terminal({cols:85,rows:28,scrollback:1000,disableStdin:false})
+   sshEmulator.open($('#sshScreen'))
+   $('#sshForm').hidden=true
+   $('#sshState').textContent=''
+   let queue=Promise.resolve()
+   sshEmulator.onData(data=>{
+     queue=queue.then(()=>id===sshGeneration?sshAPI('input',{data}):null).catch(()=>{
+       if(id===sshGeneration)$('#sshState').textContent=t('sshUnavailable')
+     })
+   })
+   sshEmulator.focus()
+   const poll=async()=>{
+     if(id!==sshGeneration)return
+     try{
+       const r=await sshAPI('read')
+       if(id!==sshGeneration)return
+       if(r.Data)sshEmulator.write(Uint8Array.from(atob(r.Data),c=>c.charCodeAt(0)))
+       if(!r.Done){setTimeout(poll,220);return}
+     }catch{if(id!==sshGeneration)return}
+     sshEmulator.options.disableStdin=true
+     $('#sshState').textContent=t('sshClosed')
+   }
+   poll()
+ }catch{if(id===sshGeneration)$('#sshState').textContent=t('sshUnavailable')}
+ finally{sshOpening=false}
+}
 $('#maintChoice').onchange=chooseMaintenance
 $('#maintWord').oninput=()=>maintainControls(maintBusy)
 $('#maintStart').onclick=async()=>{
@@ -1091,6 +1150,7 @@ async function check(data){
  $('#liveWarning').hidden=!files&&!db
  $('#liveWarning').textContent=t(restore?'restoreLive':'live')
  $('#changes').open=false
+ $('#refineAI').hidden=!pending.ai
  $('#review').hidden=false
  $('#review').scrollIntoView({block:'nearest'})
 }
@@ -1133,6 +1193,16 @@ function openAIDialog(settingsOnly){
  aiAction(refreshAI)
 }
 $('#openAIChat').onclick=()=>openAIDialog(false)
+$('#refineAI').onclick=()=>{
+ const task=pending?.task
+ if(!task)return
+ reset()
+ openAIDialog(false)
+ const field=$('#aiTaskText')
+ field.value=task.length<field.maxLength-1?task+'\n':task
+ field.focus()
+ field.setSelectionRange(field.value.length,field.value.length)
+}
 $('#openAISettings').onclick=()=>openAIDialog(true)
 $('#saveAIKey').onclick=()=>aiAction(async()=>{
  await api('ai-key',{},JSON.stringify({key:$('#personalAIKey').value}))
@@ -1145,8 +1215,8 @@ $('#disconnectAI').onclick=()=>aiAction(async()=>{
 $('#askAI').onclick=()=>{
  if(!$('#aiTaskText').value.trim())return
  aiAction(async()=>{
-   const context=url('ai-edit'),revision=current?.rev
-   const response=await fetch(context,{method:'POST',headers:{'X-CleverDrop':'1'},body:JSON.stringify({task:$('#aiTaskText').value})})
+   const context=url('ai-edit'),revision=current?.rev,task=$('#aiTaskText').value
+   const response=await fetch(context,{method:'POST',headers:{'X-CleverDrop':'1'},body:JSON.stringify({task})})
    if(url('ai-edit')!==context||current?.rev!==revision||!$('#internalAI').open)return
    if(response.status===202){
      const options=[...$('#db').options].map(option=>option.value).filter(Boolean)
@@ -1160,7 +1230,7 @@ $('#askAI').onclick=()=>{
    if(!response.ok)throw Error()
    const file=await response.blob()
    $('#internalAI').close()
-   await run(()=>check({file,name:'AI.zip',ai:true}))
+   await run(()=>check({file,name:'AI.zip',ai:true,task}))
  })
 }
 async function linkFromChat(create){

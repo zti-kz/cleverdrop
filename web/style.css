@@ -303,3 +303,8 @@ body.busy #decision button{opacity:1}
 
 #serverAITask{width:100%}
 #serverAIAnswer{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28vh;overflow:auto}
+
+#sshTerminal{width:min(880px,95vw)}
+#sshForm{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+#sshForm label{display:grid;gap:4px}
+#sshScreen{overflow:auto;max-width:100%}
