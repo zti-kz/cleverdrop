@@ -119,6 +119,10 @@ aiRolledBack:['Сайт не прошёл проверку. CleverDrop восс�
 aiRollbackFailed:['Сайт не прошёл проверку. Проверьте журнал и резервную копию.','Сайт тексеруден өтпеді. Журнал мен сақтық көшірмені тексеріңіз.','The site failed its check. Check the log and backup.'],
 aiFullFileRelease:['ИИ возвращает полное содержимое изменённых файлов.','AI өзгертілген файлдардың толық мазмұнын қайтарады.','AI returns complete contents for edited files.'],
 channelRelease:['Стабильный и тестовый каналы в панели администратора.','Әкімші панелінде тұрақты және сынақ арналары.','Stable and test channels in the administrator panel.'],
+deleteVersion:['Удалить версию','Нұсқаны жою','Delete version'],
+retentionRelease:['Хранятся 3 ручные и 2 автоматические версии отдельно. ZIP — постоянный экран сайта.','3 қолмен және 2 автоматты нұсқа сақталады. ZIP — негізгі экран.','Keep 3 manual and 2 automatic versions separately. ZIP is the default site screen.'],
+manualVersion:['Ручная копия','Қолмен жасалған','Manual backup'],
+automaticVersion:['Автоматическая копия','Автоматты көшірме','Automatic backup'],
 zipControlsRelease:['Возвращены создание сайта, управление базой и история версий в ZIP-режиме.','ZIP режимінде сайт құру, дерекқор және нұсқалар тарихы қолжетімді.','Site creation, database controls, and version history are visible in ZIP mode.'],
 zipOnlyRelease:['Встроенный чат OpenAI отключён. Работа с сайтами через ZIP и внешний ИИ.','OpenAI чаты өшірілді. ZIP және сыртқы AI арқылы жұмыс.','Built-in OpenAI chat disabled. Work with ZIP and an external AI service.'],
 aiDraftReady:['Правки готовы к проверке. Проверьте список изменений перед публикацией.','Өзгерістер дайын. Жариялау алдында тізімді тексеріңіз.','Edits are ready for review. Check the changes before publishing.'],
@@ -916,7 +920,7 @@ async function sites(preferred,target=$('#owner').value){
  metadata={}
  $('#health').hidden=true
  reset();current=null;$('#project').hidden=true
- $('#workspaceZIP').hidden=true
+
  setZIPWorkspace(false)
  $('#dbBox').hidden=true
  $('#workspaceSidebar').hidden=false
@@ -995,7 +999,7 @@ async function sites(preferred,target=$('#owner').value){
  $('#emptySites').hidden=!!c.Sites.length
  if(!c.Sites.length)return
  $('#dbBox').hidden=$('#project').hidden=false
- $('#workspaceZIP').hidden=false
+
  if(!canUseAI)setZIPWorkspace(true)
  await load()
 }
@@ -1092,32 +1096,25 @@ async function load(){
    const title=document.createElement('strong'),line=document.createElement('span'),info=document.createElement('div')
    const date=new Date(v.Date).toLocaleString(document.documentElement.lang)
    title.textContent=v.Label||t('autoPoint')
-   line.textContent=t('createdAt')+': '+date+' · '+(v.DB?dbLabel(v.DB):t('none'))
+   line.textContent=(v.Label?t('manualVersion'):t('automaticVersion'))+' · '+t('createdAt')+': '+date+' · '+(v.DB?dbLabel(v.DB):t('none'))
    info.append(title,line);row.append(info)
    b.textContent=t('restore')
    b.onclick=()=>run(()=>check({id:v.ID,name:title.textContent,date,db:v.DB}))
-   row.append(b);$('#versions').append(row)
+   const remove=document.createElement('button')
+   remove.textContent=t('deleteVersion')
+   remove.onclick=()=>run(async()=>{
+     if(!await ask('deleteVersion',title.textContent))return
+     await api('delete-version',{id:v.ID},'')
+     row.remove()
+   })
+   row.append(b,remove);$('#versions').append(row)
  }
 }
 function setZIPWorkspace(active){
  active=active||!canUseAI
  $('#siteWorkspace').classList.toggle('zipWorkspace',active)
  $('#archives').hidden=!active
- $('#workspaceZIP').setAttribute('aria-pressed',String(active))
-}
-$('#workspaceZIP').onclick=()=>{
- if($('#project').hidden)return
- $('#internalAI').close()
- reset()
- setZIPWorkspace(true)
- if(canUseAI)$('#closeZIP').focus()
-}
-$('#closeZIP').onclick=()=>{
- if(!canUseAI)return
- if(!$('#walk').hidden)$('#skipGuide').click()
- reset()
- setZIPWorkspace(false)
- $('#workspaceZIP').focus()
+
 }
 let guideStep=1
 function startGuide(){

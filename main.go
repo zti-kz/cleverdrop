@@ -372,6 +372,25 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		answer(w, map[string]string{"lines": lines})
 		return
 	}
+	if mode == "delete-version" && post && !s.demo {
+		versions, err := p.history()
+		if err != nil {
+			fail(500)
+			return
+		}
+		id := q.Get("id")
+		if !slices.ContainsFunc(versions, func(v version) bool { return v.ID == id }) {
+			fail(404)
+			return
+		}
+		if os.Remove(filepath.Join(p.dir(), id+".zip")) != nil {
+			fail(500)
+			return
+		}
+		os.Remove(filepath.Join(p.dir(), id+".label"))
+		answer(w, true)
+		return
+	}
 	db, e := p.binding()
 	if e != nil {
 		fail(500)

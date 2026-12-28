@@ -594,21 +594,32 @@ func (p project) serve(w http.ResponseWriter, r *http.Request, mode string, stag
 
 func pruneDatabaseBackups(dir string) {
 	versions, err := historyAt(dir)
-	if err != nil || len(versions) <= 5 {
-		return
-	}
-	for _, v := range versions[5:] {
-		os.Remove(filepath.Join(dir, v.ID+".zip"))
-		os.Remove(filepath.Join(dir, v.ID+".label"))
+	if err == nil {
+		pruneVersions(dir, versions)
 	}
 }
 
-func (p project) prune(hist []version) {
-	for len(hist) >= 5 {
-		id := hist[len(hist)-1].ID
-		os.Remove(filepath.Join(p.dir(), id+".zip"))
-		os.Remove(filepath.Join(p.dir(), id+".label"))
-		hist = hist[:len(hist)-1]
+func pruneVersions(dir string, versions []version) {
+	manual, automatic := 0, 0
+	for _, v := range versions {
+		remove := false
+		if v.Label != "" {
+			manual++
+			remove = manual > 3
+		} else {
+			automatic++
+			remove = automatic > 2
+		}
+		if remove {
+			os.Remove(filepath.Join(dir, v.ID+".zip"))
+			os.Remove(filepath.Join(dir, v.ID+".label"))
+		}
+	}
+}
+func (p project) prune(_ []version) {
+	versions, err := p.history()
+	if err == nil {
+		pruneVersions(p.dir(), versions)
 	}
 }
 

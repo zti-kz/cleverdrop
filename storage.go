@@ -168,12 +168,7 @@ func (p project) snapshot(s site) error {
 	if e != nil {
 		return e
 	}
-	for len(v) > 5 {
-		if e = os.Remove(filepath.Join(p.dir(), v[len(v)-1].ID+".zip")); e != nil {
-			return e
-		}
-		v = v[:len(v)-1]
-	}
+	pruneVersions(p.dir(), v)
 	return nil
 }
 func (p project) read() (site, error) { return sample, nil }

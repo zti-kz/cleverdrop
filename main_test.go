@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -124,8 +125,41 @@ func TestRetention(t *testing.T) {
 		}
 	}
 	v, e := p.history()
-	if e != nil || len(v) != 5 || !strings.HasSuffix(v[0].ID, "-student_db") {
+	if e != nil || len(v) != 2 || !strings.HasSuffix(v[0].ID, "-student_db") {
 		t.Fatal(v, e)
+	}
+}
+func TestManualRetention(t *testing.T) {
+	previous := stateDir
+	stateDir = t.TempDir()
+	defer func() { stateDir = previous }()
+	p := project{User: "student", Domain: "manual.test"}
+	for i := 0; i < 4; i++ {
+		id := fmt.Sprintf("20260101T00000%d.000000000-", i)
+		if err := p.store(id+".zip", []byte("backup")); err != nil {
+			t.Fatal(err)
+		}
+		if err := p.store(id+".label", []byte("manual")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 5; i++ {
+		if err := p.snapshot(sample); err != nil {
+			t.Fatal(err)
+		}
+	}
+	versions, err := p.history()
+	if err != nil || len(versions) != 5 {
+		t.Fatal(versions, err)
+	}
+	manual := 0
+	for _, v := range versions {
+		if v.Label != "" {
+			manual++
+		}
+	}
+	if manual != 3 {
+		t.Fatal(manual)
 	}
 }
 func TestMaria(t *testing.T) {
