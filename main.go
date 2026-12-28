@@ -164,6 +164,10 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		answer(w, map[string]any{"notes": notes, "checked": st.ModTime().UTC(), "fresh": time.Since(st.ModTime()) < 2*time.Hour})
 		return
 	}
+	if mode == "ai-key" || mode == "ai-edit" || mode == "ai-maintenance" {
+		fail(410)
+		return
+	}
 	actor := user
 	if q.Get("owner") != "" {
 		user = q.Get("owner")
@@ -305,7 +309,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			renewal = readRenewal()
 		}
 		c.SwitchFiles = actor != user
-		c.CanUseAI = !s.demo && adminAI
+		c.CanUseAI = false
 		answer(w, struct {
 			catalog
 			ContactName string

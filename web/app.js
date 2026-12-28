@@ -119,6 +119,7 @@ aiRolledBack:['Сайт не прошёл проверку. CleverDrop восс�
 aiRollbackFailed:['Сайт не прошёл проверку. Проверьте журнал и резервную копию.','Сайт тексеруден өтпеді. Журнал мен сақтық көшірмені тексеріңіз.','The site failed its check. Check the log and backup.'],
 aiFullFileRelease:['ИИ возвращает полное содержимое изменённых файлов.','AI өзгертілген файлдардың толық мазмұнын қайтарады.','AI returns complete contents for edited files.'],
 channelRelease:['Стабильный и тестовый каналы в панели администратора.','Әкімші панелінде тұрақты және сынақ арналары.','Stable and test channels in the administrator panel.'],
+zipOnlyRelease:['Встроенный чат OpenAI отключён. Работа с сайтами через ZIP и внешний ИИ.','OpenAI чаты өшірілді. ZIP және сыртқы AI арқылы жұмыс.','Built-in OpenAI chat disabled. Work with ZIP and an external AI service.'],
 aiDraftReady:['Правки готовы к проверке. Проверьте список изменений перед публикацией.','Өзгерістер дайын. Жариялау алдында тізімді тексеріңіз.','Edits are ready for review. Check the changes before publishing.'],
 aiTaskLabel:['Что изменить на сайте?','Сайтта нені өзгерту керек?','What should change on the site?'],
 aiSendHint:['OpenAI получит задачу и список файлов сайта. ИИ сам выберет нужные файлы и предложит правки.','Тапсырма мен файлдар тізімі OpenAI қызметіне жіберіледі. AI қажетті файлдарды таңдайды.','OpenAI receives your task and the list of site files. It selects which files to read and proposes edits.'],
@@ -923,6 +924,7 @@ async function sites(preferred,target=$('#owner').value){
  resetPanelLog()
  const hestia=$('#hestiaAdmin')
  hestia.hidden=!c.PanelManage
+ $('#maintAssistantTab').hidden=$('#sshToAI').hidden=true
  hestia.dataset.panel=c.PanelManage?new URL('/',c.PanelManage).href:''
  $('#maintenanceOpen').hidden=$('#panelLog').hidden=!c.PanelManage
  if(c.PanelManage)$('#adminUpdate').href=c.PanelManage
@@ -963,7 +965,7 @@ async function sites(preferred,target=$('#owner').value){
  $('#user').title=c.User
  const switched=!!c.SwitchFiles&&signedInAs!==c.User
  $('#returnAdmin').hidden=!switched
- canUseAI=!!c.CanUseAI
+ canUseAI=false
  setZIPWorkspace(!canUseAI)
  $('#openAISettings').hidden=!canUseAI
  $('#closeZIP').hidden=!canUseAI

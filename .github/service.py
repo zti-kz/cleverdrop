@@ -29,11 +29,11 @@ call("auth", b"", {"X-CD-User":"cdstudent","X-CD-Signature":sign.hexdigest()})
 assert call("sites")["Sites"] == ["lesson.test"]
 call("sites?owner=admin",code=403)
 call("terminal",b'{"action":"open","user":"root"}',code=403)
-call("ai-key",code=403)
-call("ai-key",b'{"disconnect":true}',code=403)
-call("ai-edit?site=lesson.test",b'{"task":"Change the heading"}',code=403)
+call("ai-key",code=410)
+call("ai-key",b'{"disconnect":true}',code=410)
+call("ai-edit?site=lesson.test",b'{"task":"Change the heading"}',code=410)
 call("maintenance",code=403)
-call("ai-maintenance",b'{"task":"Check the server"}',code=403)
+call("ai-maintenance",b'{"task":"Check the server"}',code=410)
 call("maintenance",b'{"action":"status"}',code=403)
 assert not call("sites")["Users"] and "SiteIndex" not in call("sites")
 assert not call("sites")["PanelManage"]
@@ -111,7 +111,7 @@ else:
     raise AssertionError(report)
 assert "cleverdrop.service · active" in report["lines"],report
 assert call("sites")["PanelManage"]=="https://drop.test:8083/cleverdrop-admin/index.php"
-call("ai-maintenance",b'{"task":"Check the server"}',code=412)
+call("ai-maintenance",b'{"task":"Check the server"}',code=410)
 call("terminal",b'{"action":"open","user":"root@remote"}',code=400)
 call("terminal",b'{"action":"read"}',code=410)
 switched=call("sites?owner=cdstudent")

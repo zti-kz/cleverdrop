@@ -370,3 +370,9 @@ body.busy #decision button{opacity:1}
 .aiTaskActions .primary:disabled{opacity:.55}
 
 #serverAIContext{width:100%;font:13px/1.5 monospace;resize:vertical}
+
+#openAISettings,#liveEdit,#workspaceChat,#internalAI,#serverAI,#maintAssistantTab,#sshToAI,#refineAI{display:none!important}
+#maintenanceBox .maintenanceTools{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:560px){
+ #maintenanceBox .maintenanceTools{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
