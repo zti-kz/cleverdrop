@@ -272,7 +272,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	adminAI := actor != "" && actor == os.Getenv("CD_ADMIN")
 	if mode == "ai-key" {
-		if s.demo || (actor != user && !adminAI) {
+		if s.demo || !adminAI {
 			fail(403)
 			return
 		}
@@ -305,7 +305,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			renewal = readRenewal()
 		}
 		c.SwitchFiles = actor != user
-		c.CanUseAI = !s.demo && (actor == user || adminAI)
+		c.CanUseAI = !s.demo && adminAI
 		answer(w, struct {
 			catalog
 			ContactName string
@@ -351,7 +351,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	p := project{user, name, "", s.demo}
 	if mode == "ai-edit" {
-		if s.demo || (actor != user && !adminAI) || !post {
+		if s.demo || !adminAI || !post {
 			fail(403)
 			return
 		}

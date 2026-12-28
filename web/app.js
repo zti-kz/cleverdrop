@@ -98,6 +98,8 @@ aiBindDatabase:['Привязать выбранную базу','Таңдалғ
 aiDatabaseConfig:['Файл подключения database.php','database.php қосылым файлы','database.php connection file'],
 aiDatabaseReady:['База привязана. Повторите запрос, чтобы получить правки сайта.','Дерекқор байланыстырылды. Сұрауды қайталаңыз.','Database linked. Resend the task for site edits.'],
 aiAdminKey:['API-ключ администратора','Әкімшінің API кілті','Administrator API key'],
+adminAIRelease:['ZIP для пользователей. ИИ администратора разбирает результаты операций и выбранный вывод SSH.','Пайдаланушыларға ZIP. Әкімші AI қызметіне әрекет нәтижелері мен SSH мәтінін жібереді.','ZIP workflow for users. Administrator AI analyzes operation results and selected SSH output.'],
+sendContextAI:['Передать в ИИ','AI-ға жіберу','Send to AI'],
 aiSettings:['Подключение OpenAI','OpenAI қосылымы','OpenAI connection'],
 aiConnected:['Личный ключ OpenAI подключён.','Жеке OpenAI кілті қосылды.','Your personal OpenAI key is connected.'],
 aiChat:['Чат с ИИ','AI чаты','AI chat'],
@@ -109,13 +111,12 @@ aiPasteInvalid:['В буфере нет подходящего API-ключа.',
 aiKeyLabel:['API-ключ','API кілті','API key'],
 aiConnectButton:['Проверить и сохранить','Тексеру және сақтау','Verify and save'],
 aiSend:['Отправить','Жіберу','Send'],
-aiShortcut:['Ctrl+Enter или ⌘+Enter','Ctrl+Enter немесе ⌘+Enter','Ctrl+Enter or ⌘+Enter'],
+aiShortcut:['Enter — отправить · Shift+Enter — новая строка','Enter — жіберу · Shift+Enter — жаңа жол','Enter to send · Shift+Enter for a new line'],
 aiYou:['Вы','Сіз','You'],
 aiPublishLive:['Опубликовать на сайте','Сайтта жариялау','Publish to site'],
 aiPublished:['Правки опубликованы на сайте.','Өзгерістер сайтта жарияланды.','Changes are live on the site.'],
 aiRolledBack:['Сайт не прошёл проверку. CleverDrop восстановил предыдущую версию.','Сайт тексеруден өтпеді. Алдыңғы нұсқа қалпына келтірілді.','The site failed its check. CleverDrop restored the previous version.'],
 aiRollbackFailed:['Сайт не прошёл проверку. Проверьте журнал и резервную копию.','Сайт тексеруден өтпеді. Журнал мен сақтық көшірмені тексеріңіз.','The site failed its check. Check the log and backup.'],
-aiTruncated:['ИИ предложил заменить большой файл коротким фрагментом. Правки отклонены. Уточните, что нужно сохранить содержимое файла.','AI үлкен файлды қысқа үзіндімен ауыстыруды ұсынды. Өзгерістер қабылданбады.','AI proposed replacing a large file with a short fragment. The draft was rejected.'],
 aiDraftReady:['Правки готовы к проверке. Проверьте список изменений перед публикацией.','Өзгерістер дайын. Жариялау алдында тізімді тексеріңіз.','Edits are ready for review. Check the changes before publishing.'],
 aiTaskLabel:['Что изменить на сайте?','Сайтта нені өзгерту керек?','What should change on the site?'],
 aiSendHint:['OpenAI получит задачу и список файлов сайта. ИИ сам выберет нужные файлы и предложит правки.','Тапсырма мен файлдар тізімі OpenAI қызметіне жіберіледі. AI қажетті файлдарды таңдайды.','OpenAI receives your task and the list of site files. It selects which files to read and proposes edits.'],
@@ -201,7 +202,7 @@ maintOperations:['Действия','Әрекеттер','Actions'],
 maintActionLabel:['Действие','Әрекет','Action'],
 maintRun:['Запустить','Іске қосу','Run'],
 serverAITitle:['Помощник по серверу','Сервер көмекшісі','Server assistant'],
-serverAIHint:['Сначала запустите «Диагностику». В OpenAI отправятся ваш вопрос и результаты проверок.','Диагностиканы іске қосыңыз. Сұрақ пен тексеру нәтижелері OpenAI қызметіне жіберіледі.','Run Diagnostics first. Your question and check results are sent to OpenAI.'],
+serverAIHint:['Проверьте данные перед отправкой в OpenAI. В SSH выделите нужный текст.','Диагностиканы іске қосыңыз. Сұрақ пен тексеру нәтижелері OpenAI қызметіне жіберіледі.','Run Diagnostics first. Your question and check results are sent to OpenAI.'],
 serverAIQuestion:['Вопрос о сервере','Сервер туралы сұрақ','Question about the server'],
 serverAIAsk:['Разобрать диагностику','Диагностиканы талдау','Explain diagnostics'],
 serverAINext:['Показать предложенное действие','Ұсынылған әрекетті көрсету','Show suggested action'],
@@ -674,14 +675,21 @@ async function maintenanceState(id='',tries=0){
 }
 function maintenanceTab(assistant,limits=false){
  $('#maintOperations').hidden=assistant||limits
- $('#serverAI').hidden=!assistant
+
  $('#maintLimits').hidden=!limits
  $('#maintOperationsTab').setAttribute('aria-pressed',String(!assistant&&!limits))
  $('#maintAssistantTab').setAttribute('aria-pressed',String(assistant))
  $('#maintLimitsTab').setAttribute('aria-pressed',String(limits))
 }
 $('#maintOperationsTab').onclick=()=>maintenanceTab(false)
-$('#maintAssistantTab').onclick=()=>maintenanceTab(true)
+function openServerAI(context){
+ $('#serverAIContext').value=context
+ $('#serverAIAnswer').textContent=''
+ $('#serverAINext').hidden=true
+ $('#serverAI').showModal()
+}
+$('#maintAssistantTab').onclick=()=>openServerAI($('#maintOutput').textContent||$('#maintLimitResult').textContent)
+$('#sshToAI').onclick=()=>openServerAI(sshEmulator?.getSelection()||'')
 $('#maintLimitsTab').onclick=async()=>{
  maintenanceTab(false,true)
  const field=$('#sqlLimitValue')
@@ -731,18 +739,19 @@ $('#maintenanceOpen').onclick=()=>{
  maintenanceState()
 }
 $('#serverAIAsk').onclick=async()=>{
- if(maintBusy||!$('#serverAITask').value.trim())return
+ if(!$('#serverAITask').value.trim())return
  const button=$('#serverAIAsk'),out=$('#serverAIAnswer'),next=$('#serverAINext')
  button.disabled=true
  next.hidden=true
  out.textContent=t('wait')
  try{
-   const reply=await api('ai-maintenance',{},JSON.stringify({task:$('#serverAITask').value}))
+   const reply=await api('ai-maintenance',{},JSON.stringify({task:$('#serverAITask').value,context:$('#serverAIContext').value}))
    out.textContent=reply.Explanation
    if(['doctor','status','repair'].includes(reply.Action)){
      next.hidden=false
      next.onclick=()=>{
        if(maintBusy)return
+       $('#serverAI').close()
        maintenanceTab(false)
        $('#maintChoice').value=reply.Action
        chooseMaintenance()
@@ -951,6 +960,7 @@ async function sites(preferred,target=$('#owner').value){
  $('#returnAdmin').hidden=!switched
  canUseAI=!!c.CanUseAI
  $('#openAISettings').hidden=!canUseAI
+ $('#closeZIP').hidden=!canUseAI
  accountNames=(switched?[]:c.Users||[]).slice().sort((a,b)=>Number(b===c.User)-Number(a===c.User))
  $('#account').hidden=accountNames.length<2
  $('#owner').value=c.User
@@ -977,6 +987,7 @@ async function sites(preferred,target=$('#owner').value){
  if(!c.Sites.length)return
  $('#dbBox').hidden=$('#project').hidden=false
  $('#workspaceZIP').hidden=false
+ if(!canUseAI)setZIPWorkspace(true)
  await load()
 }
 $('#closeLogs').ariaLabel=t('closeDialog')
@@ -1080,6 +1091,7 @@ async function load(){
  }
 }
 function setZIPWorkspace(active){
+ active=active||!canUseAI
  $('#siteWorkspace').classList.toggle('zipWorkspace',active)
  $('#archives').hidden=!active
  $('#workspaceZIP').setAttribute('aria-pressed',String(active))
@@ -1089,9 +1101,10 @@ $('#workspaceZIP').onclick=()=>{
  $('#internalAI').close()
  reset()
  setZIPWorkspace(true)
- $('#closeZIP').focus()
+ if(canUseAI)$('#closeZIP').focus()
 }
 $('#closeZIP').onclick=()=>{
+ if(!canUseAI)return
  if(!$('#walk').hidden)$('#skipGuide').click()
  reset()
  setZIPWorkspace(false)
@@ -1251,6 +1264,7 @@ async function check(data){
  $('#summaryBox').hidden=!r.summary
  $('#summaryBox').open=!!r.summary
  $('#summaryBody').textContent=r.summary||''
+
   const lines=Object.entries(r.diff).flatMap(([s,a])=>a.map(n=>s+' '+n))
  const restore=!!pending.id
  $('#reviewTitle').textContent=t(restore?'restoreTitle':'publishTitle')
@@ -1273,7 +1287,7 @@ async function check(data){
    button.textContent=t(restore?historyLabel:zipLabel)
  }
  $('#cancel').textContent=t(files||db?'cancel':'closeDialog')
- $('#liveWarning').hidden=!files&&!db
+ $('#liveWarning').hidden=!!pending.ai||(!files&&!db)
  $('#liveWarning').textContent=t(restore?'restoreLive':'live')
  $('#changes').open=false
  $('#refineAI').hidden=!pending.ai
@@ -1289,6 +1303,7 @@ async function check(data){
 }
 let aiSettingsOnly=false
 const aiThreads=new Map()
+let aiLastTask=''
 function aiThreadKey(){return JSON.stringify([signedInAs,$('#owner').value,$('#site').value])}
 function addAIMessage(key,role,text){
  const thread=aiThreads.get(key)||[]
@@ -1302,7 +1317,7 @@ function renderAIThread(){
  for(const {role,text} of messages){
    const item=document.createElement('article'),name=document.createElement('strong'),body=document.createElement('p')
    item.className=role==='user'?'aiMessage fromUser':'aiMessage'
-   name.textContent=role==='user'?t('aiYou'):t('aiChat')
+   name.textContent=role==='user'?t('aiYou'):role==='system'?'CleverDrop':'OpenAI'
    body.textContent=text
    item.append(name,body)
    log.append(item)
@@ -1333,7 +1348,11 @@ async function aiAction(fn){
 function openAIDialog(settingsOnly){
  aiSettingsOnly=settingsOnly
  $('#internalAITitle').textContent=t(settingsOnly?'aiSettings':'aiChat')
- $('#aiTaskText').value=''
+ const field=$('#aiTaskText')
+ field.value=''
+ field.placeholder=t('aiTaskLabel')
+ aiLastTask=''
+ $('#askAI').disabled=true
  $('#aiDatabaseOffer').hidden=true
  $('#aiConnect').hidden=$('#aiWork').hidden=$('#disconnectAI').hidden=true
  const dialog=$('#internalAI')
@@ -1357,6 +1376,7 @@ $('#refineAI').onclick=()=>{
  openAIDialog(false)
  const field=$('#aiTaskText')
  field.value=task.length<field.maxLength-1?task+'\n':task
+ field.oninput()
  field.focus()
  field.setSelectionRange(field.value.length,field.value.length)
 }
@@ -1394,15 +1414,19 @@ $('#disconnectAI').onclick=async()=>{
  })
 }
 $('#aiTaskText').addEventListener('keydown',event=>{
- if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)&&!event.isComposing){
+ if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
    event.preventDefault()
    $('#askAI').click()
  }
 })
+$('#aiTaskText').oninput=()=>{$('#askAI').disabled=!$('#aiTaskText').value.trim()}
 $('#askAI').onclick=()=>{
  if($('#internalAI').inert||locked||!$('#aiTaskText').value.trim())return
  aiAction(async()=>{
    const context=url('ai-edit'),revision=current?.rev,task=$('#aiTaskText').value,key=aiThreadKey()
+   aiLastTask=task
+   $('#aiTaskText').value=''
+   $('#aiTaskText').oninput()
    addAIMessage(key,'user',task)
    const job=crypto.randomUUID(),headers={'X-CD-Job':job}
    const started=Date.now()
@@ -1434,11 +1458,12 @@ $('#askAI').onclick=()=>{
    }
    if(response.status===204){addAIMessage(key,'assistant',t('aiNoChanges'));return}
    if(!response.ok){
-     let code
-     try{code=(await response.json()).code}catch{}
-     const known=['aiAuthError','aiQuotaError','aiProviderError','aiPlanError','aiDraftError','aiTruncated']
+     let detail={}
+     try{detail=await response.json()}catch{}
+     const code=detail?.code
+     const known=['aiAuthError','aiQuotaError','aiProviderError','aiPlanError','aiDraftError']
      const label=known.includes(code)?code:response.status===422?'aiFileError':response.status===412?'serverAIConnect':'aiFailed'
-     addAIMessage(key,'assistant',t(label))
+     addAIMessage(key,'system',t(label))
      return
    }
    const file=await response.blob()
@@ -1453,7 +1478,7 @@ async function linkFromChat(create){
  if(!create&&!target)return
  const detail=create?$('#site').value:target+' · '+t('dbUse')
  if(!await ask(create?'newDB':'aiBindDatabase',detail))return
- const draft=$('#aiTaskText').value
+ const draft=$('#aiTaskText').value||aiLastTask
  await aiAction(async()=>{
    if(create){
      const result=await buttonAction('aiNewDB')
@@ -1465,6 +1490,7 @@ async function linkFromChat(create){
    dialog.show()
    $('#aiDatabaseOffer').hidden=true
    $('#aiTaskText').value=draft
+   $('#aiTaskText').oninput()
    $('#aiStatus').textContent=t('aiDatabaseReady')
  })
 }

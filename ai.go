@@ -391,17 +391,6 @@ func proposeSiteEdits(w http.ResponseWriter, r *http.Request, p project, actor s
 		return
 	}
 	stage("aiPreparing")
-	var baseline map[string]string
-	if json.Unmarshal(files.Bytes(), &baseline) != nil {
-		http.Error(w, "Invalid file contents", 422)
-		return
-	}
-	for name, replacement := range changes.Files {
-		if original, ok := baseline[name]; ok && len(original) >= 4096 && len(replacement) < len(original)/4 {
-			aiResponseError(w, nil, "aiTruncated")
-			return
-		}
-	}
 	var archive bytes.Buffer
 	zw := zip.NewWriter(&archive)
 	var newPaths []string

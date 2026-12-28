@@ -357,10 +357,16 @@ body.busy #decision button{opacity:1}
 #internalAI .aiComposer label{margin:0}
 .aiComposer textarea{display:block;resize:vertical;border:0;background:#212426;padding:10px}
 .aiComposer .aiTaskActions{align-items:center;justify-content:space-between;gap:8px}
-.aiShortcut,.aiPrivacy{color:#bfc8cb}
-.aiPrivacy{display:block;margin-top:8px}
+.aiShortcut{color:#bfc8cb}
 
 #review.aiInlineReview{margin:10px 0 14px}
 #review.aiInlineReview #filename{display:none}
 #review.aiInlineReview .publishActions{display:flex;flex-wrap:wrap;gap:8px}
 #review.aiInlineReview .publishActions button{margin:0}
+
+.aiPromptLabel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.aiComposer textarea{font:inherit;line-height:1.55;min-height:56px}
+.aiComposer textarea::placeholder{color:#aab4ba}
+.aiTaskActions .primary:disabled{opacity:.55}
+
+#serverAIContext{width:100%;font:13px/1.5 monospace;resize:vertical}
