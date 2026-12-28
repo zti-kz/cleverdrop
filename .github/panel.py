@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as folder:
         ref=f'http://127.0.0.1:{port}/'
         (d/'VERSION').write_text('v1.0.2')
         assert 'id="seconds"' in send('/admin.php',cookie,ref=ref).text
-        assert '<form' not in send('/admin.php',cookie,ref=ref).text
+        assert 'value="test"' in send('/admin.php',cookie,ref=ref).text
         notes=d/'releases.json'
         notes.write_text('{"v1.0.2":"previous"}')
         same=send('/admin.php',cookie,ref=ref)
