@@ -959,6 +959,7 @@ async function sites(preferred,target=$('#owner').value){
  const switched=!!c.SwitchFiles&&signedInAs!==c.User
  $('#returnAdmin').hidden=!switched
  canUseAI=!!c.CanUseAI
+ setZIPWorkspace(!canUseAI)
  $('#openAISettings').hidden=!canUseAI
  $('#closeZIP').hidden=!canUseAI
  accountNames=(switched?[]:c.Users||[]).slice().sort((a,b)=>Number(b===c.User)-Number(a===c.User))
