@@ -334,7 +334,7 @@ body.busy #decision button{opacity:1}
 #workspaceZIP[aria-pressed=true]{background:#234052;border-color:#5a9bc2}
 .archiveHeading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .archiveHeading h2{font-size:18px;margin:0}
-.zipWorkspace #liveEdit,.zipWorkspace #workspaceChat,.zipWorkspace #overview,.zipWorkspace #dbManagement,.zipWorkspace #changes,.zipWorkspace #newSite{display:none!important}
+.zipWorkspace #liveEdit,.zipWorkspace #workspaceChat{display:none!important}
 
 .aiKeyActions{display:flex;flex-wrap:wrap;gap:8px}
 

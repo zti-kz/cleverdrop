@@ -119,6 +119,7 @@ aiRolledBack:['Сайт не прошёл проверку. CleverDrop восс�
 aiRollbackFailed:['Сайт не прошёл проверку. Проверьте журнал и резервную копию.','Сайт тексеруден өтпеді. Журнал мен сақтық көшірмені тексеріңіз.','The site failed its check. Check the log and backup.'],
 aiFullFileRelease:['ИИ возвращает полное содержимое изменённых файлов.','AI өзгертілген файлдардың толық мазмұнын қайтарады.','AI returns complete contents for edited files.'],
 channelRelease:['Стабильный и тестовый каналы в панели администратора.','Әкімші панелінде тұрақты және сынақ арналары.','Stable and test channels in the administrator panel.'],
+zipControlsRelease:['Возвращены создание сайта, управление базой и история версий в ZIP-режиме.','ZIP режимінде сайт құру, дерекқор және нұсқалар тарихы қолжетімді.','Site creation, database controls, and version history are visible in ZIP mode.'],
 zipOnlyRelease:['Встроенный чат OpenAI отключён. Работа с сайтами через ZIP и внешний ИИ.','OpenAI чаты өшірілді. ZIP және сыртқы AI арқылы жұмыс.','Built-in OpenAI chat disabled. Work with ZIP and an external AI service.'],
 aiDraftReady:['Правки готовы к проверке. Проверьте список изменений перед публикацией.','Өзгерістер дайын. Жариялау алдында тізімді тексеріңіз.','Edits are ready for review. Check the changes before publishing.'],
 aiTaskLabel:['Что изменить на сайте?','Сайтта нені өзгерту керек?','What should change on the site?'],
