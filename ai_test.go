@@ -44,7 +44,9 @@ func TestProposedSiteEdits(t *testing.T) {
 			if !bytes.Contains(b, []byte("Original heading")) {
 				t.Fatal("missing file")
 			}
-			answer = "{\"summary\":\"Updated the heading\",\"files\":{\"index.html\":\"<h1>New heading</h1>\",\"theme.css\":\"h1{color:navy}\",\"style.css\":\".cards{gap:8px}\"}}"
+			completeCSS := strings.Repeat("/* style */\n", 6500) + "\n.cards{gap:8px}\n"
+			draft, _ := json.Marshal(map[string]any{"summary": "Updated the heading", "files": map[string]string{"index.html": "<h1>New heading</h1>", "theme.css": "h1{color:navy}", "style.css": completeCSS}})
+			answer = string(draft)
 		}
 		encoded, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": answer}}}})
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(encoded))}, nil

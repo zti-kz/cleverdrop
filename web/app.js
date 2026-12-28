@@ -117,6 +117,7 @@ aiPublishLive:['Опубликовать на сайте','Сайтта жари
 aiPublished:['Правки опубликованы на сайте.','Өзгерістер сайтта жарияланды.','Changes are live on the site.'],
 aiRolledBack:['Сайт не прошёл проверку. CleverDrop восстановил предыдущую версию.','Сайт тексеруден өтпеді. Алдыңғы нұсқа қалпына келтірілді.','The site failed its check. CleverDrop restored the previous version.'],
 aiRollbackFailed:['Сайт не прошёл проверку. Проверьте журнал и резервную копию.','Сайт тексеруден өтпеді. Журнал мен сақтық көшірмені тексеріңіз.','The site failed its check. Check the log and backup.'],
+aiFullFileRelease:['ИИ возвращает полное содержимое изменённых файлов.','AI өзгертілген файлдардың толық мазмұнын қайтарады.','AI returns complete contents for edited files.'],
 aiDraftReady:['Правки готовы к проверке. Проверьте список изменений перед публикацией.','Өзгерістер дайын. Жариялау алдында тізімді тексеріңіз.','Edits are ready for review. Check the changes before publishing.'],
 aiTaskLabel:['Что изменить на сайте?','Сайтта нені өзгерту керек?','What should change on the site?'],
 aiSendHint:['OpenAI получит задачу и список файлов сайта. ИИ сам выберет нужные файлы и предложит правки.','Тапсырма мен файлдар тізімі OpenAI қызметіне жіберіледі. AI қажетті файлдарды таңдайды.','OpenAI receives your task and the list of site files. It selects which files to read and proposes edits.'],
