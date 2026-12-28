@@ -135,15 +135,19 @@ elif [[ -e $cfg/server ]]; then
     exit 0
   fi
   echo "Updating $host"
+  if [[ $CD_SWITCH == 1 ]]; then
   backup=$(mktemp -d /var/lib/cleverdrop-install-XXXXXXXX)
   chmod 700 "$backup"
   cp -a /opt/cleverdrop "$backup/app"
   cp -a /etc/cleverdrop "$backup/config"
   echo "Installation backup $backup"
+  fi
   CD_UPDATE_ONLY=1 bash install.sh <<< "$host"$'\n'"$host"
+  if [[ $CD_SWITCH == 1 ]]; then
   printf '%s\n' "$CD_CHANNEL" > /opt/cleverdrop/CHANNEL
   git rev-parse HEAD > /opt/cleverdrop/COMMIT
   chmod 644 /opt/cleverdrop/CHANNEL /opt/cleverdrop/COMMIT
+  fi
 else
   [[ ${1:-install} == install ]] || fail 'Missing installation'
   bash install.sh </dev/tty
