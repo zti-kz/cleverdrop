@@ -376,3 +376,12 @@ body.busy #decision button{opacity:1}
 @media(max-width:560px){
  #maintenanceBox .maintenanceTools{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+#workspaceNavigation{display:grid;gap:6px;margin-top:12px}
+#workspaceNavigation>button{width:100%;text-align:left}
+#workspaceNavigation #walk{margin:0;padding:10px;background:#333;border:1px solid var(--line);font-size:13px}
+#workspaceNavigation #walk p{margin:8px 0;line-height:1.5}
+#workspaceNavigation #walk button{margin:3px 0}
+#openVersionHistory[aria-pressed=true]{background:#234052;border-color:#5a9bc2}
+.historyScreen #selectors,.historyScreen #dbManagement,.historyScreen #overview,.historyScreen #health,.historyScreen #archives,.historyScreen #review,.historyScreen #newSite{display:none!important}
+#changes>p{color:#bbb;margin:12px 0}

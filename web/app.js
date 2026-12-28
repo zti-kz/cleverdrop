@@ -121,6 +121,8 @@ aiFullFileRelease:['ИИ возвращает полное содержимое 
 channelRelease:['Стабильный и тестовый каналы в панели администратора.','Әкімші панелінде тұрақты және сынақ арналары.','Stable and test channels in the administrator panel.'],
 deleteVersion:['Удалить версию','Нұсқаны жою','Delete version'],
 retentionRelease:['Хранятся 3 ручные и 2 автоматические версии отдельно. ZIP — постоянный экран сайта.','3 қолмен және 2 автоматты нұсқа сақталады. ZIP — негізгі экран.','Keep 3 manual and 2 automatic versions separately. ZIP is the default site screen.'],
+navigationRelease:['Инструкция перенесена влево, история версий открывается отдельным экраном.','Нұсқаулық сол жақта, нұсқалар тарихы бөлек экранда ашылады.','Instructions are in the sidebar and version history opens in a separate view.'],
+versionQuota:['Хранятся 3 ручные и 2 автоматические версии.','3 қолмен және 2 автоматты нұсқа сақталады.','Keeps 3 manual and 2 automatic versions.'],
 manualVersion:['Ручная копия','Қолмен жасалған','Manual backup'],
 automaticVersion:['Автоматическая копия','Автоматты көшірме','Automatic backup'],
 zipControlsRelease:['Возвращены создание сайта, управление базой и история версий в ZIP-режиме.','ZIP режимінде сайт құру, дерекқор және нұсқалар тарихы қолжетімді.','Site creation, database controls, and version history are visible in ZIP mode.'],
@@ -973,7 +975,7 @@ async function sites(preferred,target=$('#owner').value){
  canUseAI=false
  setZIPWorkspace(!canUseAI)
  $('#openAISettings').hidden=!canUseAI
- $('#closeZIP').hidden=!canUseAI
+
  accountNames=(switched?[]:c.Users||[]).slice().sort((a,b)=>Number(b===c.User)-Number(a===c.User))
  $('#account').hidden=accountNames.length<2
  $('#owner').value=c.User
@@ -1020,14 +1022,16 @@ $('#errors').onclick=()=>run(async()=>{
  $('#logText').textContent=result.lines||t('emptyLog')
  $('#logs').showModal()
 })
-let metadata={},canUseAI=false
+let metadata={},canUseAI=false,historyScreen=false
 async function load(){
+ $('#openVersionHistory').hidden=true
  $('#health').hidden=true
  metadata={}
  $('#facts').textContent=''
  for(const id of ['visit','panelDB','errors'])$('#'+id).hidden=true
  reset();current=null
- $('#changes').open=false
+ historyScreen=false
+ $('#siteWorkspace').classList.remove('historyScreen')
  $('#changes').hidden=true
  $('#versions').replaceChildren()
  $('#info').textContent=t('files')
@@ -1088,7 +1092,8 @@ async function load(){
  const details=current.overview
  if(meta.detected)message(t('autoDB')+' · '+dbLabel(meta.db))
  $('#facts').textContent=[details.stack,meta.backend,meta.ssl==='yes'?'SSL ✓':meta.ssl==='no'?'HTTP':'',t('fileCount')+' '+details.files].filter(Boolean).join('  ·  ')
- $('#changes').hidden=!current.history.length
+ $('#openVersionHistory').hidden=false
+ $('#changes').hidden=true
  if(!$('#walk').hidden&&guideStep===4)highlightGuide(false)
  for(const v of current.history){
    const b=document.createElement('button'),row=document.createElement('div')
@@ -1099,7 +1104,7 @@ async function load(){
    line.textContent=(v.Label?t('manualVersion'):t('automaticVersion'))+' · '+t('createdAt')+': '+date+' · '+(v.DB?dbLabel(v.DB):t('none'))
    info.append(title,line);row.append(info)
    b.textContent=t('restore')
-   b.onclick=()=>run(()=>check({id:v.ID,name:title.textContent,date,db:v.DB}))
+   b.onclick=()=>run(async()=>{closeVersionHistory();await check({id:v.ID,name:title.textContent,date,db:v.DB})})
    const remove=document.createElement('button')
    remove.textContent=t('deleteVersion')
    remove.onclick=()=>run(async()=>{
@@ -1116,6 +1121,20 @@ function setZIPWorkspace(active){
  $('#archives').hidden=!active
 
 }
+function openVersionHistory(){
+ historyScreen=true
+ $('#siteWorkspace').classList.add('historyScreen')
+ $('#changes').hidden=false
+ $('#openVersionHistory').setAttribute('aria-pressed','true')
+}
+function closeVersionHistory(){
+ historyScreen=false
+ $('#siteWorkspace').classList.remove('historyScreen')
+ $('#changes').hidden=true
+ $('#openVersionHistory').setAttribute('aria-pressed','false')
+}
+$('#openVersionHistory').onclick=openVersionHistory
+$('#closeVersionHistory').onclick=closeVersionHistory
 let guideStep=1
 function startGuide(){
  setZIPWorkspace(true)
@@ -1133,14 +1152,14 @@ function highlightGuide(scroll=true){
  const walk=$('#walk')
  const card=$(['#downloadCard','#ai','#drop','#overview'][guideStep-1])
  const target=narrowGuide.matches?card:$('#overview')
- if(walk.nextElementSibling!==target)target.before(walk)
+
  const items=guideStep===4?[$('#visit'),$('#changes')].filter(el=>!el.hidden):[card]
  for(const el of items.length?items:[card]){
    el.classList.add('guideActive')
    el.setAttribute('aria-current','step')
  }
  walk.dataset.step=guideStep
- if(scroll&&narrowGuide.matches)walk.scrollIntoView({block:'start'})
+
 }
 narrowGuide.onchange=()=>{if(!$('#walk').hidden)highlightGuide(false)}
 function guideText(){
@@ -1153,7 +1172,7 @@ function guideText(){
 $('#guide').onclick=startGuide
 $('#continueGuide').onclick=()=>{guideStep++;if(guideStep===4)setZIPWorkspace(false);guideText()}
 $('#skipGuide').onclick=()=>{
- clearGuide();$('#walk').hidden=true;$('#overview').before($('#walk'))
+ clearGuide();$('#walk').hidden=true
 }
 async function databaseVersions(){
  const records=await api('state',{dbzip:'yes'})
@@ -1181,7 +1200,7 @@ $('#savePoint').onclick=()=>run(async()=>{
  if(!label)return
  message(t('please')+' · '+t('savePoint'),false,true)
  await api('checkpoint',{rev:current.rev},label)
- await load();$('#changes').open=true;message(t('done'))
+ await load();openVersionHistory();message(t('done'))
 })
 function params(){return {dbzip:pending.dbzip?'yes':'no',merge:pending.ai?'yes':pending.id||pending.dbzip?'no':$('#strategy').value,rev:pending.dbzip?(pending.rev||""):current.rev,db:pending.dbzip?metadata.db:"",version:pending.id||'',sql:'no'}}
 function checklist(r,restoring=false,conflict='',selectedDB=current?.db){
@@ -1249,7 +1268,7 @@ function showHealth(h){
 }
 
 $('#recover').onclick=()=>{
- $('#changes').open=true
+ openVersionHistory()
  $('#changes').scrollIntoView({block:'nearest'})
 }
 $('#hideHealth').onclick=()=>$('#health').hidden=true
@@ -1295,7 +1314,8 @@ async function check(data){
  $('#cancel').textContent=t(files||db?'cancel':'closeDialog')
  $('#liveWarning').hidden=!!pending.ai||(!files&&!db)
  $('#liveWarning').textContent=t(restore?'restoreLive':'live')
- $('#changes').open=false
+ historyScreen=false
+ $('#siteWorkspace').classList.remove('historyScreen')
  $('#refineAI').hidden=!pending.ai
  const review=$('#review')
  if(pending.ai){
