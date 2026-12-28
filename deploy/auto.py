@@ -49,6 +49,9 @@ def enabled():
 def check(hour):
     if not installed.exists():
         return
+    channel=installed.with_name('CHANNEL')
+    if hour==4 and channel.exists() and channel.read_text().strip()=='test':
+        return
     current=installed.read_text().strip()
     if not version(current):
         raise ValueError('Unknown installed version')

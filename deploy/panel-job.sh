@@ -13,6 +13,12 @@ if [[ -s /etc/cleverdrop/server ]]; then
   if [[ -z ${CD_AUTO_TAG:-} && -s /opt/cleverdrop/VERSION ]]; then
     # Only compare against the reviewed tag. setup still resolves the release independently.
     IFS= read -r -n 64 reviewed < "$p/request"
+    if [[ $reviewed == test || $reviewed == stable ]]; then
+      "$p/setup" "$reviewed-update"
+      echo done > "$p/status"
+      trap - EXIT
+      exit 0
+    fi
     [[ $reviewed =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
     export CD_PANEL_TAG="$reviewed"
   fi

@@ -54,17 +54,21 @@ $previous=str_starts_with($job,"changed:")?substr($job,8):"";
 $changed=cdTag($previous);
 if($changed && $previous===$latest){$latest="";$updates=[];}
 $canStart=$version===""||!empty($updates);
+$channel=trim((string)@file_get_contents("/opt/cleverdrop/CHANNEL"));
+$commit=trim((string)@file_get_contents("/opt/cleverdrop/COMMIT"));
+$channelAction=$_POST["channel"]??"";
+$channelRequest=$version!=="" && in_array($channelAction,["test","stable"],true);
 $pending=$_SESSION["cd_pending"]??null;
 if($pending && time()-$pending["at"]>1300){unset($_SESSION["cd_pending"]);$pending=null;}
 if ($_SERVER["REQUEST_METHOD"]==="POST"){
     if (!isset($_SESSION["cd_manage"]) || !is_string($_POST["cd_manage"]??null)
         || !hash_equals($_SESSION["cd_manage"],$_POST["cd_manage"]) ||
         !is_string($_POST["token"]??null) || !hash_equals($_SESSION["token"],$_POST["token"])
-        || $job==="running" || $pending || !$canStart ||
+        || $job==="running" || $pending || (!$canStart&&!$channelRequest) ||
         ($_SESSION["cd_offer"]??null)!==[$version,$latest]) denyCD();
     unset($_SESSION["cd_manage"]);
-    if (@file_put_contents($base."request",($version?$latest:"start")."\n",LOCK_EX)===false){http_response_code(503);exit;}
-    $_SESSION["cd_pending"]=["from"=>$version,"to"=>$latest,"at"=>time()];
+    if (@file_put_contents($base."request",($channelRequest?$channelAction:($version?$latest:"start"))."\n",LOCK_EX)===false){http_response_code(503);exit;}
+    $_SESSION["cd_pending"]=["from"=>$version,"to"=>($channelRequest?"":$latest),"at"=>time()];
     session_write_close();
     header("Location: /cleverdrop-admin/index.php?started=1",true,303);exit;
 }
@@ -73,12 +77,12 @@ $busy=$job==="running"||($pending && isset($_GET["started"]));
 $success=false;
 $failed=$changed||$job==="error";
 if($pending&&!$busy){
-    $success=$job==="done"&&cdTag($version)&&(!$pending["from"]||$pending["to"]===$version);
+    $success=$job==="done"&&cdTag($version)&&(!$pending["from"]||(!$pending["to"]||$pending["to"]===$version));
     if(!$success&&!$failed&&time()-$pending["at"]<15)$busy=true;
     else {unset($_SESSION["cd_pending"]);$failed=!$success;}
 }
 if($busy)header("Refresh: 3; url=/cleverdrop-admin/index.php");
-if(!$busy&&!$success&&$canStart){
+if(!$busy&&!$success&&($canStart||$version)){
     $_SESSION["cd_manage"]=bin2hex(random_bytes(24));
     $_SESSION["cd_offer"]=[$version,$latest];
 }
@@ -142,6 +146,18 @@ link.onclick=e=>{e.preventDefault();clearInterval(timer);location.replace(link.h
 <input type="hidden" name="token" value="<?= cdText($_SESSION["token"]) ?>">
 <input type="hidden" name="cd_manage" value="<?= cdText($_SESSION["cd_manage"]) ?>">
 <button><?= $version?"Обновить до ".cdText($latest):"Установить CleverDrop" ?></button></form>
+<?php endif; ?>
+<?php if($version): ?>
+<h2>Канал обновлений</h2>
+<p><?= $channel==="test"?"Тестовая сборка":"Стабильный выпуск" ?>
+<?= preg_match('/^[a-f0-9]{40}$/D',$commit)?" · ".cdText(substr($commit,0,8)):"" ?></p>
+<p>Перед установкой сохраняются приложение и конфигурация. Тестовая сборка устанавливается из main.</p>
+<form method="post" action="/cleverdrop-admin/index.php">
+<input type="hidden" name="token" value="<?= cdText($_SESSION["token"]) ?>">
+<input type="hidden" name="cd_manage" value="<?= cdText($_SESSION["cd_manage"]) ?>">
+<button name="channel" value="test">Установить тестовую сборку</button>
+<button name="channel" value="stable">Установить стабильный выпуск</button>
+</form>
 <?php endif; ?>
 <?php if($tags && $version): ?>
 <details><summary>История релизов GitHub (<?= count($tags) ?>)</summary>

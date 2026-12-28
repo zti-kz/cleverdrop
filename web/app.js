@@ -118,6 +118,7 @@ aiPublished:['Правки опубликованы на сайте.','Өзге�
 aiRolledBack:['Сайт не прошёл проверку. CleverDrop восстановил предыдущую версию.','Сайт тексеруден өтпеді. Алдыңғы нұсқа қалпына келтірілді.','The site failed its check. CleverDrop restored the previous version.'],
 aiRollbackFailed:['Сайт не прошёл проверку. Проверьте журнал и резервную копию.','Сайт тексеруден өтпеді. Журнал мен сақтық көшірмені тексеріңіз.','The site failed its check. Check the log and backup.'],
 aiFullFileRelease:['ИИ возвращает полное содержимое изменённых файлов.','AI өзгертілген файлдардың толық мазмұнын қайтарады.','AI returns complete contents for edited files.'],
+channelRelease:['Стабильный и тестовый каналы в панели администратора.','Әкімші панелінде тұрақты және сынақ арналары.','Stable and test channels in the administrator panel.'],
 aiDraftReady:['Правки готовы к проверке. Проверьте список изменений перед публикацией.','Өзгерістер дайын. Жариялау алдында тізімді тексеріңіз.','Edits are ready for review. Check the changes before publishing.'],
 aiTaskLabel:['Что изменить на сайте?','Сайтта нені өзгерту керек?','What should change on the site?'],
 aiSendHint:['OpenAI получит задачу и список файлов сайта. ИИ сам выберет нужные файлы и предложит правки.','Тапсырма мен файлдар тізімі OpenAI қызметіне жіберіледі. AI қажетті файлдарды таңдайды.','OpenAI receives your task and the list of site files. It selects which files to read and proposes edits.'],
@@ -135,6 +136,9 @@ aiAuthError:['OpenAI отклонил ключ или доступ к модел
 aiQuotaError:['OpenAI ограничил запрос. Проверьте баланс, квоту и частоту запросов.','OpenAI сұрауды шектеді. Баланс пен квотаны тексеріңіз.','OpenAI limited the request. Check API balance, quota, and request rate.'],
 aiProviderError:['OpenAI вернул ошибку. Повторите запрос позже.','OpenAI қатесі. Кейін қайталаңыз.','OpenAI returned an error. Try again later.'],
 aiPlanError:['Не удалось получить список нужных файлов от OpenAI. Уточните задачу.','OpenAI қажетті файлдар тізімін бере алмады.','Could not get a file plan from OpenAI. Refine the task.'],
+aiOutputLimit:['OpenAI исчерпал допустимый объём ответа при возврате полного файла. Автоматическая повторная попытка тоже не завершилась.','OpenAI толық файл үшін жауап шегіне жетті.','OpenAI reached its output limit while returning the complete file. The automatic retry also failed.'],
+aiInvalidJSON:['OpenAI вернул некорректный JSON. Повторная попытка также не удалась.','OpenAI JSON жауабы жарамсыз.','OpenAI returned invalid JSON, including on retry.'],
+aiResponseStopped:['OpenAI остановил ответ до завершения.','OpenAI жауабы аяқталмай тоқтады.','OpenAI stopped the response before completion.'],
 aiDraftError:['OpenAI вернул неполный набор правок. Попробуйте разделить задачу на части.','OpenAI толық өзгерістерді бере алмады.','OpenAI returned incomplete edits. Try a smaller task.'],
 aiFileError:['CleverDrop не смог обработать файлы для этой задачи. Возможные причины — размер файлов, права доступа или чувствительные данные.','CleverDrop файлдарды өңдей алмады.','CleverDrop could not process the files. Check size, permissions, or sensitive data.'],
 aiFailed:['Запрос не выполнен. Проверьте ключ, баланс и выбранные файлы.','Сұрау орындалмады. Кілтті, балансты және файлдарды тексеріңіз.','Request failed. Check your key, balance, and selected files.'],
@@ -1463,7 +1467,7 @@ $('#askAI').onclick=()=>{
      let detail={}
      try{detail=await response.json()}catch{}
      const code=detail?.code
-     const known=['aiAuthError','aiQuotaError','aiProviderError','aiPlanError','aiDraftError']
+     const known=['aiAuthError','aiQuotaError','aiProviderError','aiPlanError','aiDraftError','aiOutputLimit','aiInvalidJSON','aiResponseStopped']
      const label=known.includes(code)?code:response.status===422?'aiFileError':response.status===412?'serverAIConnect':'aiFailed'
      addAIMessage(key,'system',t(label))
      return

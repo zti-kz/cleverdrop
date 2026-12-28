@@ -62,7 +62,14 @@ with tempfile.TemporaryDirectory() as folder:
         notes=d/'releases.json'
         notes.write_text('{"v1.0.2":"previous"}')
         same=send('/admin.php',cookie,ref=ref)
-        assert '<form' not in same.text and 'id="seconds"' not in same.text
+        assert 'value="test"' in same.text and 'value="stable"' in same.text and 'id="seconds"' not in same.text
+        channel_form=dict(token='test',cd_manage=re.search('name="cd_manage" value="([^"]+)"',same.text)[1],channel='test')
+        assert send('/admin.php',cookie,{**channel_form,'token':'invalid'}).status==403
+        assert send('/admin.php',cookie,channel_form).status==303
+        assert (d/'request').read_text().strip()=='test'
+        (d/'status').write_text('done')
+        assert 'id="seconds"' in send('/admin.php',cookie,ref=ref).text
+        send('/admin.php',cookie,ref=ref)
         notes.write_text('{"v1.0.2":"previous","v1.0.3":"<new>","v1.0.4":"latest"}')
         offer=send('/admin.php',cookie,ref=ref).text
         assert '&lt;new&gt;' in offer and 'latest' in offer and 'previous' in offer and 'previous' not in offer.split('<details>')[0]
